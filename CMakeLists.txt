@@ -16,11 +16,9 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-option(WITH_CONSOLE "Start with the Windows console" OFF)
-set(HARDWARE_ACCELERATION_DEFAULT 0 CACHE STRING "Default value for hardware acceleration (0 is none, 1 is Nvidia, 2 is AMD)")
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt5 COMPONENTS Widgets Multimedia MultimediaWidgets REQUIRED)
 
@@ -30,28 +28,32 @@ add_executable(${PROJECT_NAME}
     include/filepreviewwidget.h
     include/ffmpegwrapper.h
     include/videolowpaths.h
+    include/videolowstyle.h
+    include/windowsizing.h
     include/structs.h
     include/VideoCutWindow/videocutwindow.h
     include/VideoCutWindow/videoplayerwidget.h
     src/main.cpp
+    src/videolowstyle.cpp
+    src/windowsizing.cpp
     src/filedropwidget.cpp
     src/ffmpegwrapper.cpp
     src/videolowwindow.cpp
     src/VideoCutWindow/videocutwindow.cpp
     src/videolowwindow.ui
     src/VideoCutWindow/videocutwindow.ui
+    resources/videolow.qrc
 )
 
 
-if(WITH_CONSOLE)
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /SUBSYSTEM:CONSOLE")
-else()
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /SUBSYSTEM:WINDOWS")
-endif()
-
-target_compile_definitions(${PROJECT_NAME} PUBLIC HARDWARE_ACCELERATION_DEFAULT=${HARDWARE_ACCELERATION_DEFAULT})
+set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /SUBSYSTEM:CONSOLE")
+set(CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} /SUBSYSTEM:WINDOWS")
+set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "${CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO} /SUBSYSTEM:WINDOWS")
+set(CMAKE_EXE_LINKER_FLAGS_MINSIZEREL "${CMAKE_EXE_LINKER_FLAGS_MINSIZEREL} /SUBSYSTEM:WINDOWS")
 
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt5::Widgets Qt5::Multimedia Qt5::MultimediaWidgets Qt5::WinMain)
+target_compile_options(${PROJECT_NAME} PRIVATE
+    "$<$<CXX_COMPILER_ID:MSVC>:/FI${CMAKE_CURRENT_SOURCE_DIR}/include/msvc_qt_compat.h>")
 
 #deploy QT libraries
 get_target_property(_qmake_executable Qt5::qmake IMPORTED_LOCATION)

@@ -12,13 +12,13 @@ RELEASE_DIR = ROOT / "build" / "Release"
 EXCLUDED_FILES = {
     "ffmpeg.exe",
     "ffprobe.exe",
+    "VideoLow_AMD.exe",
     "VideoLow_DEBUG.exe",
+    "VideoLow_Nvidia.exe",
 }
 EXCLUDED_SUFFIXES = {".exp", ".ilk", ".lib", ".pdb"}
 REQUIRED_FILES = {
     "VideoLow.exe",
-    "VideoLow_AMD.exe",
-    "VideoLow_Nvidia.exe",
     "ffmpeg.exe.qcomp",
     "ffprobe.exe.qcomp",
     "Qt5Core.dll",

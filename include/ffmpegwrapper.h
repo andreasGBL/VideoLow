@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QObject>
+
 struct Resolution;
 struct TrimSettings;
 struct CodecConfig;
@@ -20,15 +22,25 @@ struct ExportSettings {
 	TRANSFORM_CONFIG transformConfig ;
 };
 
-class FFMPEGWrapper
+class QProcess;
+
+class FFMPEGWrapper : public QObject
 {
+	Q_OBJECT
+
 public:
-	FFMPEGWrapper();
-	bool exportFile(Video const & video, TrimSettings const & settings, Resolution const & res, CodecConfig const & codec, ExportSettings const & exports);
+	explicit FFMPEGWrapper(QObject* parent = nullptr);
+	~FFMPEGWrapper() override;
+	bool exportFile(Video const & video, TrimSettings const & settings, Resolution const & res, CodecConfig const & codec, ExportSettings const & exports, bool hardwareAcceleration);
+	bool isExporting() const;
+
+signals:
+	void exportFinished(bool success, bool hardwareAcceleration);
+
 private:
-	QString getFileName(QString const & filePath);
-	QString getExportFileName(QString const & fileName, bool audioOnly, const QString & audioFileType);
-	QString getPath(QString const & filePath);
+	QProcess* process;
+	bool currentHardwareAcceleration = false;
+
 	QString getExportFilePath(QString const& filePath, bool audioOnly, const QString & audioFileType);
 
 	QString getTrimString(QTime const & start, QTime const & end, Video const & video);

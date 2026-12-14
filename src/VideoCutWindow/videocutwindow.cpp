@@ -1,23 +1,45 @@
 #include "include/VideoCutWindow/videocutwindow.h"
 #include "./ui_videocutwindow.h"
+#include "include/windowsizing.h"
 
 #include <include/structs.h>
 
 #include <QPushButton>
+#include <QIcon>
 #include <QTimeEdit>
 #include <QCloseEvent>
 #include <QMediaPlayer>
 
 VideoCutWindow::VideoCutWindow(QWidget * parent)
 	: QWidget(parent)
-	, ui(new Ui::VideoCutWindow)
+	, ui(std::make_unique<Ui::VideoCutWindow>())
 {
 	ui->setupUi(this);
-	setWindowFlags(Qt::Window | Qt::MSWindowsFixedSizeDialogHint);
+	auto* scrollContent = new QWidget(this);
+	scrollContent->setFixedSize(820, 612);
+	ui->PlayerWidget->setParent(scrollContent);
+	ui->verticalLayoutWidget->setParent(scrollContent);
+	WindowSizing::makeScrollable(this, scrollContent, QSize(820, 612));
+	ui->PlayPauseButton->setText(QString());
+	playbackStateChanged(QMediaPlayer::StoppedState);
+	ui->volumeLabel->setPixmap(QIcon(":/icons/volume.svg").pixmap(16, 16));
+	ui->StartButton->setIcon(QIcon(":/icons/set-start.svg"));
+	ui->StartButton->setToolTip(tr("Set Start"));
+	ui->StartButton->setAccessibleName(tr("Set Start"));
+	ui->EndButton->setIcon(QIcon(":/icons/set-end.svg"));
+	ui->EndButton->setToolTip(tr("Set End"));
+	ui->EndButton->setAccessibleName(tr("Set End"));
+	ui->confirmButton->setIcon(QIcon(":/icons/confirm.svg"));
+	ui->confirmButton->setToolTip(tr("Confirm and Close"));
+	ui->confirmButton->setAccessibleName(tr("Confirm and Close"));
+	ui->cancelButton->setIcon(QIcon(":/icons/cancel.svg"));
+	ui->cancelButton->setToolTip(tr("Cancel"));
+	ui->cancelButton->setAccessibleName(tr("Cancel"));
 	mediaPlayer = new QMediaPlayer(this);
 	mediaPlayer->setVideoOutput(ui->PlayerWidget);
 	mediaPlayer->setAudioRole(QAudio::VideoRole);
 	mediaPlayer->setNotifyInterval(10);
+	mediaPlayer->setVolume(ui->VolumeSlider->value());
 	ui->VideoSlider->setMaximum(videoSliderMax);
 	ui->VideoSlider->setTickInterval(0);
 	ui->VideoSlider->setPageStep(1);
@@ -26,9 +48,12 @@ VideoCutWindow::VideoCutWindow(QWidget * parent)
 	connectSlots();
 }
 
-VideoCutWindow::~VideoCutWindow()
+VideoCutWindow::~VideoCutWindow() = default;
+
+void VideoCutWindow::showEvent(QShowEvent* event)
 {
-	delete ui;
+	QWidget::showEvent(event);
+	WindowSizing::fitToScreen(this, QSize(820, 612));
 }
 
 void VideoCutWindow::resetAll()
@@ -225,10 +250,11 @@ void VideoCutWindow::connectSlots()
 	QObject::connect(ui->confirmButton, &QPushButton::clicked, this, &VideoCutWindow::confirm);
 	QObject::connect(ui->cancelButton, &QPushButton::clicked, this, &VideoCutWindow::cancel);
 
-	QObject::connect(ui->PlayButton, &QPushButton::clicked, mediaPlayer, &QMediaPlayer::play);
-	QObject::connect(ui->PauseButton, &QPushButton::clicked, mediaPlayer, &QMediaPlayer::pause);
+	QObject::connect(ui->PlayPauseButton, &QPushButton::clicked, this, &VideoCutWindow::togglePlayback);
+	QObject::connect(mediaPlayer, &QMediaPlayer::stateChanged, this, &VideoCutWindow::playbackStateChanged);
 
 	QObject::connect(mediaPlayer, &QMediaPlayer::positionChanged, this, &VideoCutWindow::positionUpdated);
+	QObject::connect(ui->VolumeSlider, &QSlider::valueChanged, mediaPlayer, &QMediaPlayer::setVolume);
 
 	QObject::connect(ui->StartButton, &QPushButton::clicked, this, &VideoCutWindow::setStart);
 	QObject::connect(ui->EndButton, &QPushButton::clicked, this, &VideoCutWindow::setEnd);
@@ -242,5 +268,21 @@ void VideoCutWindow::connectSlots()
 	QObject::connect(ui->VideoSlider, &QSlider::sliderPressed, this, &VideoCutWindow::sliderPressed);
 	QObject::connect(ui->VideoSlider, &QSlider::sliderMoved, this, &VideoCutWindow::sliderMoved);
 
+}
+
+void VideoCutWindow::togglePlayback()
+{
+	if (mediaPlayer->state() == QMediaPlayer::PlayingState)
+		mediaPlayer->pause();
+	else
+		mediaPlayer->play();
+}
+
+void VideoCutWindow::playbackStateChanged(QMediaPlayer::State state)
+{
+	const bool playing = state == QMediaPlayer::PlayingState;
+	ui->PlayPauseButton->setIcon(QIcon(playing ? ":/icons/pause.svg" : ":/icons/play.svg"));
+	ui->PlayPauseButton->setToolTip(playing ? tr("Pause") : tr("Play"));
+	ui->PlayPauseButton->setAccessibleName(playing ? tr("Pause") : tr("Play"));
 }
 

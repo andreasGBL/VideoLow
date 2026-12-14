@@ -18,4 +18,9 @@ inline QString ffprobeExecutable()
 {
 	return QDir(temporaryDirectory()).filePath("ffprobe.exe");
 }
+
+inline QString settingsFile()
+{
+	return QDir(temporaryDirectory()).filePath("settings.ini");
+}
 }

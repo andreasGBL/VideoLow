@@ -186,4 +186,6 @@ struct Video {
 	double bitrate;
 	double audioBitrate;
 	QTime audioLength;
+	bool hasVideo;
+	bool hasAudio;
 };

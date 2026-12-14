@@ -1,0 +1,13 @@
+<RCC>
+  <qresource prefix="/icons">
+    <file alias="up.svg">icons/up.svg</file>
+    <file alias="down.svg">icons/down.svg</file>
+    <file alias="play.svg">icons/play.svg</file>
+    <file alias="pause.svg">icons/pause.svg</file>
+    <file alias="volume.svg">icons/volume.svg</file>
+    <file alias="set-start.svg">icons/set-start.svg</file>
+    <file alias="set-end.svg">icons/set-end.svg</file>
+    <file alias="confirm.svg">icons/confirm.svg</file>
+    <file alias="cancel.svg">icons/cancel.svg</file>
+  </qresource>
+</RCC>

@@ -1,5 +1,5 @@
 # VideoLow
-VideoLow is a lightweight, free tool for Windows based on [FFmpeg](https://github.com/FFmpeg/FFmpeg) that allows you to compress, transcode and trim or clip MP4 videos and audio files (MP3 and AAC).
+VideoLow is a lightweight, free tool for Windows based on [FFmpeg](https://github.com/FFmpeg/FFmpeg) that allows you to compress, transcode and trim or clip media files supported by its bundled FFmpeg build.
 This is a useful tool for creating clips to share with friends.
 Avoid large file sizes by selecting a smaller bitrate, and speed up encoding by using your GPU.
 
@@ -22,13 +22,14 @@ Therefore you need to install DirectShow Codecs with codec packs like [K-Lite Co
 - export AV1 with Main, High, or Professional software profiles
 - remove audio from a video or only export the audio
 - quick export options for easier access
+- accept any local video or audio format that the bundled FFmpeg build can decode
 - trim only function that trims the video without reencoding which results in an almost instantly trimmed video
 - supports AMD AMF and NVIDIA NVENC hardware encoding
 - view third-party license information from Help > About VideoLow
 
-![Main Window](https://user-images.githubusercontent.com/29144928/206918013-8584c8d9-c00f-4f2b-b3bf-8848a5af1377.png)
+![Main Window](screenshots/main-window.png)
 
-![Trim Window](https://user-images.githubusercontent.com/29144928/206918099-7c68bcff-838a-4ad8-ac36-2995273cbf69.png)
+![Review Window](screenshots/review-window.png)
 
 
 # Build
@@ -66,7 +67,7 @@ py -3 .\compress_executables.py
 - Select codec (H.264 by default)
 - Select output resolution or don't change
 - Select output framerate or don't change
-- Select hardware acceleration when your PC has a Nvidia or AMD CPU, otherwise select None to use CPU encoding
+- Select hardware acceleration when your PC has a compatible Nvidia or AMD GPU, otherwise select None to use CPU encoding
 - Click Export
 - Your file will be right next to your input video, but with the ending "Export.mp4"
 
@@ -76,7 +77,7 @@ py -3 .\compress_executables.py
 - Select codec (H.264 by default)
 - Select output resolution or don't change
 - Select output framerate or don't change
-- Select Hardware acceleration when your PC has a Nvidia or AMD CPU, otherwise select None to use CPU encoding
+- Select hardware acceleration when your PC has a compatible Nvidia or AMD GPU, otherwise select None to use CPU encoding
 - Click Export
 - Your file will be right next to your input video, but with the ending "Export.mp4"
 
