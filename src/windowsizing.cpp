@@ -40,19 +40,17 @@ void fitToScreen(QWidget* window, const QSize& contentSize)
 		return;
 
 	const QRect available = screen->availableGeometry();
-	const QSize maximum(
-		std::max(320, available.width() - 32),
-		std::max(280, available.height() - 32));
 	const QSize frameExtra = window->frameSize() - window->size();
-	const QSize preferredSize = contentSize + frameExtra;
-	const QSize target(
-		std::min(preferredSize.width(), maximum.width()),
-		std::min(preferredSize.height(), maximum.height()));
+	const QSize maximum(
+		std::max(1, available.width() - frameExtra.width() - 32),
+		std::max(1, available.height() - frameExtra.height() - 32));
+	const QSize target = contentSize.boundedTo(maximum);
 
 	window->resize(target);
+	const QSize outerSize = window->frameSize();
 	window->move(
-		available.x() + (available.width() - target.width()) / 2,
-		available.y() + (available.height() - target.height()) / 2);
+		available.x() + (available.width() - outerSize.width()) / 2,
+		available.y() + (available.height() - outerSize.height()) / 2);
 
 	if (!isRefit) {
 		window->setProperty("windowSizingRefit", true);
