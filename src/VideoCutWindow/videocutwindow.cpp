@@ -10,7 +10,7 @@
 
 VideoCutWindow::VideoCutWindow(QWidget * parent)
 	: QWidget(parent)
-	, ui(new Ui::VideoCutWindow)
+	, ui(std::make_unique<Ui::VideoCutWindow>())
 {
 	ui->setupUi(this);
 	setWindowFlags(Qt::Window | Qt::MSWindowsFixedSizeDialogHint);
@@ -26,10 +26,7 @@ VideoCutWindow::VideoCutWindow(QWidget * parent)
 	connectSlots();
 }
 
-VideoCutWindow::~VideoCutWindow()
-{
-	delete ui;
-}
+VideoCutWindow::~VideoCutWindow() = default;
 
 void VideoCutWindow::resetAll()
 {

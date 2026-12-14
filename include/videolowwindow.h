@@ -11,6 +11,7 @@ struct Video;
 class QTime;
 class QString;
 #include <QMainWindow>
+#include <memory>
 
 
 QT_BEGIN_NAMESPACE
@@ -40,6 +41,8 @@ private slots:
 	void endTimeEdited();
 	void uncheckRemoveAudio(bool isAudioOnlyChecked);
 	void uncheckAudioOnly(bool isRemoveAudioChecked);
+	void handleExportFinished(bool success, bool hardwareAcc);
+	void handleMediaAnalysisFailed();
 
 public slots:
 	void newVideoFile(Video const & vid);
@@ -53,14 +56,17 @@ private:
 	CodecConfig getCodecConfig();
 	void quickH264(double MBitRate);
 	void quickHEVC(double MBitRate);
-	void handleExportExitCode(bool success, bool hardwareAcc);
+	void handleExportStart(bool started);
 	void setQuickExportsEnabled(bool enabled);
+	void setExportControlsEnabled(bool enabled);
+	void loadHardwareAccelerationSettings();
+	void saveHardwareAccelerationSetting(const QString& key, int index);
 
 	TrimSettings getTrimSettings();
-	FFMPEGWrapper *ffmpeg = nullptr;
-	Ui::VideoLowWindow * ui = nullptr;
-	VideoCutWindow * cutWindow = nullptr;
-	Video * currentVideo = nullptr;
+	std::unique_ptr<FFMPEGWrapper> ffmpeg;
+	std::unique_ptr<Ui::VideoLowWindow> ui;
+	std::unique_ptr<VideoCutWindow> cutWindow;
+	std::unique_ptr<Video> currentVideo;
 };
 
 

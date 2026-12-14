@@ -3,6 +3,7 @@
 
 #include "include/VideoCutWindow/videocutwindow.h"
 #include "include/ffmpegwrapper.h"
+#include "include/videolowpaths.h"
 
 #include "include/structs.h"
 
@@ -10,17 +11,22 @@
 #include <QAction>
 #include <QDialog>
 #include <QMenu>
+#include <QSettings>
 #include <QTextBrowser>
 #include <QVBoxLayout>
 #include <iostream>
+
+namespace {
+constexpr int HardwareAccelerationCount = 3;
+}
 
 //TODO: "as Input" checkbox for bitrate
 
 VideoLowWindow::VideoLowWindow(QWidget* parent)
 	: QMainWindow(parent)
-	, ffmpeg(new FFMPEGWrapper())
-	, ui(new Ui::VideoLowWindow())
-	, cutWindow(new VideoCutWindow())
+	, ffmpeg(std::make_unique<FFMPEGWrapper>())
+	, ui(std::make_unique<Ui::VideoLowWindow>())
+	, cutWindow(std::make_unique<VideoCutWindow>())
 {
 
 	ui->setupUi(this);
@@ -54,8 +60,7 @@ LGPL version 3: <a href="https://www.gnu.org/licenses/lgpl-3.0.html">gnu.org/lic
 		dialog.exec();
 	});
 	ui->centralwidget->resize(width() - 10, height() - 10);
-	ui->HardwareAccelerationComboBox->setCurrentIndex(HARDWARE_ACCELERATION_DEFAULT);
-	ui->HardwareAccelerationQuickComboBox->setCurrentIndex(HARDWARE_ACCELERATION_DEFAULT);
+	loadHardwareAccelerationSettings();
 	ui->HardwareAccelerationComboBox->update();
 	ui->DropWidget->setPreviewLabelPointer(ui->PreviewLabel);
 	ui->PreviewLabel->setDropWidgetPointer(ui->DropWidget);
@@ -73,21 +78,17 @@ LGPL version 3: <a href="https://www.gnu.org/licenses/lgpl-3.0.html">gnu.org/lic
 	codecConfigChanged(0);
 }
 
-VideoLowWindow::~VideoLowWindow()
-{
-	delete ui;
-	if (currentVideo)
-		delete currentVideo;
-
-	delete cutWindow;
-	delete ffmpeg;
-}
+VideoLowWindow::~VideoLowWindow() = default;
 
 void VideoLowWindow::connectSlots()
 {
 	QObject::connect(ui->trimVideoCheckBox, &QCheckBox::toggled, ui->trimVideoButton, &QPushButton::setEnabled);
 	QObject::connect(ui->CodecComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &VideoLowWindow::codecConfigChanged);
 	QObject::connect(ui->HardwareAccelerationComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &VideoLowWindow::codecConfigChanged);
+	QObject::connect(ui->HardwareAccelerationComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
+		[this](int index) { saveHardwareAccelerationSetting("hardwareAcceleration/custom", index); });
+	QObject::connect(ui->HardwareAccelerationQuickComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
+		[this](int index) { saveHardwareAccelerationSetting("hardwareAcceleration/quick", index); });
 	QObject::connect(ui->trimVideoButton, &QPushButton::clicked, this, &VideoLowWindow::quickTrimOnly);
 	QObject::connect(ui->H264_2, &QPushButton::clicked, this, &VideoLowWindow::quickH264_2);
 	QObject::connect(ui->H264_4, &QPushButton::clicked, this, &VideoLowWindow::quickH264_4);
@@ -102,16 +103,52 @@ void VideoLowWindow::connectSlots()
 	QObject::connect(ui->ExportButton, &QPushButton::clicked, this, &VideoLowWindow::exportVideo);
 
 	QObject::connect(ui->reviewVideoButton, &QPushButton::clicked, this, &VideoLowWindow::reviewVideo);
-	QObject::connect(cutWindow, &VideoCutWindow::newCutInformation, this, &VideoLowWindow::gotCutInformation);
+	QObject::connect(cutWindow.get(), &VideoCutWindow::newCutInformation, this, &VideoLowWindow::gotCutInformation);
 
 	QObject::connect(ui->startTimeEdit, &QTimeEdit::editingFinished, this, &VideoLowWindow::startTimeEdited);
 	QObject::connect(ui->EndTimeEdit, &QTimeEdit::editingFinished, this, &VideoLowWindow::endTimeEdited);
 
 	QObject::connect(ui->DropWidget, &FileDropWidget::newVideoFileDropped, this, &VideoLowWindow::newVideoFile);
+	QObject::connect(ui->DropWidget, &FileDropWidget::mediaAnalysisFailed, this, &VideoLowWindow::handleMediaAnalysisFailed);
 
 	QObject::connect(ui->AudioOnlyCheckBox, &QCheckBox::toggled, this, &VideoLowWindow::uncheckRemoveAudio);
 	QObject::connect(ui->RemoveAudioCheckBox, &QCheckBox::toggled, this, &VideoLowWindow::uncheckAudioOnly);
+	QObject::connect(ffmpeg.get(), &FFMPEGWrapper::exportFinished, this, &VideoLowWindow::handleExportFinished);
+}
 
+void VideoLowWindow::loadHardwareAccelerationSettings()
+{
+	QSettings settings(VideoLowPaths::settingsFile(), QSettings::IniFormat);
+	const auto loadIndex = [&settings](const QString& key) {
+		bool valid = false;
+		int index = settings.value(key, HARDWARE_ACCELERATION::NONE).toInt(&valid);
+		return valid && index >= HARDWARE_ACCELERATION::NONE && index < HardwareAccelerationCount
+			? index
+			: HARDWARE_ACCELERATION::NONE;
+	};
+
+	ui->HardwareAccelerationComboBox->setCurrentIndex(loadIndex("hardwareAcceleration/custom"));
+	ui->HardwareAccelerationQuickComboBox->setCurrentIndex(loadIndex("hardwareAcceleration/quick"));
+
+	settings.setValue("hardwareAcceleration/custom", ui->HardwareAccelerationComboBox->currentIndex());
+	settings.setValue("hardwareAcceleration/quick", ui->HardwareAccelerationQuickComboBox->currentIndex());
+	settings.sync();
+	if (settings.status() != QSettings::NoError)
+		std::cerr << "Can't save hardware acceleration settings to "
+			<< settings.fileName().toStdString() << std::endl;
+}
+
+void VideoLowWindow::saveHardwareAccelerationSetting(const QString& key, int index)
+{
+	if (index < HARDWARE_ACCELERATION::NONE || index >= HardwareAccelerationCount)
+		return;
+
+	QSettings settings(VideoLowPaths::settingsFile(), QSettings::IniFormat);
+	settings.setValue(key, index);
+	settings.sync();
+	if (settings.status() != QSettings::NoError)
+		std::cerr << "Can't save hardware acceleration settings to "
+			<< settings.fileName().toStdString() << std::endl;
 }
 
 CodecConfig VideoLowWindow::getCodecConfig()
@@ -140,16 +177,14 @@ void VideoLowWindow::quickH264(double MBitRate)
 			false,
 			TRANSFORM_CONFIG::IDENTITY
 		};
-		handleExportExitCode(
-			ffmpeg->exportFile(
-				*currentVideo,
-				getTrimSettings(),
-				RESOLUTIONS[RESOLUTION_IDX::RESOLUTION_AS_INPUT],
-				h264,
-				exp
-			),
+		handleExportStart(ffmpeg->exportFile(
+			*currentVideo,
+			getTrimSettings(),
+			RESOLUTIONS[RESOLUTION_IDX::RESOLUTION_AS_INPUT],
+			h264,
+			exp,
 			ui->HardwareAccelerationQuickComboBox->currentIndex() != 0
-		);
+		));
 	}
 }
 
@@ -167,22 +202,31 @@ void VideoLowWindow::quickHEVC(double MBitRate)
 			false,
 			TRANSFORM_CONFIG::IDENTITY
 		};
-		handleExportExitCode(
-			ffmpeg->exportFile(
-				*currentVideo,
-				getTrimSettings(),
-				RESOLUTIONS[RESOLUTION_IDX::RESOLUTION_AS_INPUT],
-				hevc,
-				exp
-			),
+		handleExportStart(ffmpeg->exportFile(
+			*currentVideo,
+			getTrimSettings(),
+			RESOLUTIONS[RESOLUTION_IDX::RESOLUTION_AS_INPUT],
+			hevc,
+			exp,
 			ui->HardwareAccelerationQuickComboBox->currentIndex() != 0
-		);
+		));
 
 	}
 }
 
-void VideoLowWindow::handleExportExitCode(bool success, bool hardwareAcc)
+void VideoLowWindow::handleExportStart(bool started)
 {
+	if (!started) {
+		ui->ErrorLabel->setText(tr("An export is already running or FFmpeg could not be started."));
+		return;
+	}
+	setExportControlsEnabled(false);
+	ui->ErrorLabel->setText(tr("Exporting..."));
+}
+
+void VideoLowWindow::handleExportFinished(bool success, bool hardwareAcc)
+{
+	setExportControlsEnabled(true);
 	QString text("Error during Export!");
 	if (hardwareAcc)
 		text += " Update your drivers or try other settings!";
@@ -196,6 +240,13 @@ void VideoLowWindow::handleExportExitCode(bool success, bool hardwareAcc)
 	}
 }
 
+void VideoLowWindow::handleMediaAnalysisFailed()
+{
+	currentVideo.reset();
+	setExportControlsEnabled(false);
+	ui->reviewVideoButton->setEnabled(false);
+}
+
 void VideoLowWindow::setQuickExportsEnabled(bool enabled)
 {
 	ui->H264_2->setEnabled(enabled);
@@ -207,6 +258,16 @@ void VideoLowWindow::setQuickExportsEnabled(bool enabled)
 	ui->HEVC_4->setEnabled(enabled);
 	ui->HEVC_8->setEnabled(enabled);
 	ui->HEVC_16->setEnabled(enabled);
+}
+
+void VideoLowWindow::setExportControlsEnabled(bool enabled)
+{
+	const bool supportedMedia = currentVideo &&
+		(currentVideo->hasVideo || currentVideo->hasAudio);
+	const bool supportedVideo = supportedMedia && currentVideo->hasVideo;
+	ui->ExportButton->setEnabled(enabled && supportedMedia);
+	setQuickExportsEnabled(enabled && supportedVideo);
+	ui->trimVideoButton->setEnabled(enabled && ui->trimVideoCheckBox->isChecked());
 }
 
 TrimSettings VideoLowWindow::getTrimSettings()
@@ -279,16 +340,14 @@ void VideoLowWindow::exportVideo()
 			transform
 		};
 
-		handleExportExitCode(
-			ffmpeg->exportFile(
-				*currentVideo,
-				getTrimSettings(),
-				RESOLUTIONS[ui->ResolutionComboBox->currentIndex()],
-				codec,
-				exp
-			),
+		handleExportStart(ffmpeg->exportFile(
+			*currentVideo,
+			getTrimSettings(),
+			RESOLUTIONS[ui->ResolutionComboBox->currentIndex()],
+			codec,
+			exp,
 			ui->HardwareAccelerationComboBox->currentIndex() != 0
-		);
+		));
 	}
 }
 
@@ -313,16 +372,14 @@ void VideoLowWindow::quickTrimOnly()
 			false,
 			TRANSFORM_CONFIG::IDENTITY
 		};
-		handleExportExitCode(
-			ffmpeg->exportFile(
-				*currentVideo,
-				getTrimSettings(),
-				RESOLUTIONS[RESOLUTION_IDX::RESOLUTION_AS_INPUT],
-				codec,
-				exp
-			),
-			ui->HardwareAccelerationQuickComboBox->currentIndex() != 0
-		);
+		handleExportStart(ffmpeg->exportFile(
+			*currentVideo,
+			getTrimSettings(),
+			RESOLUTIONS[RESOLUTION_IDX::RESOLUTION_AS_INPUT],
+			codec,
+			exp,
+			false
+		));
 	}
 }
 
@@ -393,25 +450,29 @@ void VideoLowWindow::newVideoFile(Video const& vid)
 	ui->SettingsTab->setCurrentIndex(0);
 	ui->AudioTab->setEnabled(true);
 	ui->VideoTab->setEnabled(true);
+	ui->SettingsTab->setTabEnabled(0, true);
+	ui->SettingsTab->setTabEnabled(1, true);
 	ui->VideoInfoLayout->setEnabled(true);
 	ui->AudioInfoLayout->setEnabled(true);
-	setQuickExportsEnabled(true);
-
+	ui->HardwareAccelerationQuickComboBox->setEnabled(true);
+	ui->FramerateQuickComboBox->setEnabled(true);
 	ui->RemoveAudioCheckBox->setChecked(false);
 	ui->RemoveAudioCheckBox->setEnabled(true);
 	ui->AudioOnlyCheckBox->setChecked(false);
 	ui->AudioOnlyCheckBox->setEnabled(true);
 
 	if (!currentVideo) {
-		currentVideo = new Video(vid);
+		currentVideo = std::make_unique<Video>(vid);
 	}
 	else
 		*currentVideo = vid;
-	bool unsupportedVideo = vid.codec.videoCodec == VIDEO_CODEC::UNSUPPORTED_VIDEO;
-	bool unsupportedAudio = vid.codec.audioCodec == AUDIO_CODEC::UNSUPPORTED_AUDIO;
+	bool unsupportedVideo = !vid.hasVideo;
+	bool unsupportedAudio = !vid.hasAudio;
+	const bool supportedMedia = !unsupportedVideo || !unsupportedAudio;
+	setExportControlsEnabled(!ffmpeg->isExporting() && supportedMedia);
+	ui->reviewVideoButton->setEnabled(!unsupportedVideo);
 
 	QTime zero(0, 0);
-	ui->reviewVideoButton->setDisabled(false);
 	ui->trimVideoCheckBox->setChecked(false);
 	ui->startTimeEdit->setTime(zero);
 	ui->EndTimeEdit->setTime(vid.length);
@@ -430,7 +491,10 @@ void VideoLowWindow::newVideoFile(Video const& vid)
 	else
 		ui->videoFramerateLabel->setText("-");
 	//TODO: detect vertical video
-	ui->videoCodecLabel->setText(vid.codec.name + " (" + vid.codec.profiles[vid.codec.profile] + ")");
+	const QString videoProfile = !vid.codec.profiles.empty()
+		? vid.codec.profiles[vid.codec.profile]
+		: QString("-");
+	ui->videoCodecLabel->setText(vid.codec.name + " (" + videoProfile + ")");
 	ui->videoBitrateLabel->setText((vid.bitrate == 0. || unsupportedVideo) ? QString("-") : QString::number(vid.bitrate, 'f', 2) + " MBit/s");
 
 	ui->audioCodecLabel->setText(vid.codec.audioCodecName);
@@ -449,7 +513,10 @@ void VideoLowWindow::newVideoFile(Video const& vid)
 	if (unsupportedVideo) {
 		//disable video tab
 		ui->VideoTab->setEnabled(false);
+		ui->SettingsTab->setTabEnabled(0, false);
 		ui->SettingsTab->setCurrentIndex(1);
+		ui->HardwareAccelerationQuickComboBox->setEnabled(false);
+		ui->FramerateQuickComboBox->setEnabled(false);
 		//disable all quick export except trimming
 		setQuickExportsEnabled(false);
 		//disable remove audio and audio only while selecting audio only

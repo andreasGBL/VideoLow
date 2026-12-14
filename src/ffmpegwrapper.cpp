@@ -4,6 +4,7 @@
 #include <include/structs.h>
 
 #include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QStringList>
 
@@ -17,16 +18,42 @@ void appendOptions(QStringList& arguments, const QString& options)
 }
 }
 
-FFMPEGWrapper::FFMPEGWrapper()
+FFMPEGWrapper::FFMPEGWrapper(QObject* parent)
+	: QObject(parent)
+	, process(new QProcess(this))
 {
 	if (!QFile::exists(VideoLowPaths::ffmpegExecutable())) {
 		std::cerr << "Can't find ffmpeg..." << std::endl;
 		std::abort();
 	}
+
+	process->setProcessChannelMode(QProcess::MergedChannels);
+	connect(process, &QProcess::readyReadStandardOutput, this,
+		[this]() { process->readAllStandardOutput(); });
+	connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+		this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
+			emit exportFinished(
+				exitStatus == QProcess::NormalExit && exitCode == 0,
+				currentHardwareAcceleration);
+		});
+	connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+		if (error == QProcess::FailedToStart)
+			emit exportFinished(false, currentHardwareAcceleration);
+	});
 }
 
-bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings, const Resolution& res, const CodecConfig& codec, const ExportSettings & exports)
+FFMPEGWrapper::~FFMPEGWrapper()
 {
+	if (process->state() != QProcess::NotRunning)
+		process->kill();
+}
+
+bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings, const Resolution& res, const CodecConfig& codec, const ExportSettings & exports, bool hardwareAcceleration)
+{
+	if (process->state() != QProcess::NotRunning)
+		return false;
+
+	currentHardwareAcceleration = hardwareAcceleration;
 	const QString& filePath = video.filePath;
 	QString expFilePath = getExportFilePath(filePath, exports.audioOnly, codec.audioCodecName);
 	std::cout << "Export File Path: " << expFilePath.toStdString().c_str() << std::endl;
@@ -88,36 +115,20 @@ bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings,
 	appendOptions(arguments, videoCodec);
 	appendOptions(arguments, bitrate);
 	arguments << expFilePath;
-	QProcess process;
-	process.start(VideoLowPaths::ffmpegExecutable(), arguments);
-	return process.waitForStarted() && process.waitForFinished(-1) &&
-		process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+	process->start(VideoLowPaths::ffmpegExecutable(), arguments);
+	return true;
 }
 
-QString FFMPEGWrapper::getFileName(QString const& filePath)
+bool FFMPEGWrapper::isExporting() const
 {
-	int lastIdx = filePath.lastIndexOf("/");
-	return filePath.mid(lastIdx);
-}
-
-QString FFMPEGWrapper::getExportFileName(QString const& fileName, bool audioOnly, const QString & audioFileType)
-{
-	auto endIdx = fileName.lastIndexOf(".");
-	auto file = fileName.mid(0, endIdx);
-	auto ending = audioOnly ? audioFileType : fileName.mid(endIdx + 1);
-	return file + "Export." + ending;
-}
-
-QString FFMPEGWrapper::getPath(QString const& filePath)
-{
-	int lastIdx = filePath.lastIndexOf("/");
-	return filePath.mid(0, lastIdx);
+	return process->state() != QProcess::NotRunning;
 }
 
 QString FFMPEGWrapper::getExportFilePath(QString const& filePath, bool audioOnly, const QString & audioFileType)
 {
-	QString fileName = getFileName(filePath);
-	return getPath(filePath) + getExportFileName(fileName, audioOnly, audioFileType);
+	const QFileInfo input(filePath);
+	const QString extension = audioOnly ? audioFileType : QString("mp4");
+	return input.dir().filePath(input.completeBaseName() + "Export." + extension);
 }
 
 QString FFMPEGWrapper::getTrimString(QTime const& start, QTime const& end, Video const& video)

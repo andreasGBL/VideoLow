@@ -2,6 +2,7 @@
 
 #include <QWidget>
 #include <QTime>
+#include <memory>
 
 class QMediaPlayer;
 struct Video;
@@ -62,7 +63,7 @@ private:
 
 	double getVidMS();
 
-	Ui::VideoCutWindow * ui;
+	std::unique_ptr<Ui::VideoCutWindow> ui;
 	QMediaPlayer * mediaPlayer;
 	Video const * currentVideo;
 	const int videoSliderMax = 1000;
