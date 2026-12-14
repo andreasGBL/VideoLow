@@ -51,6 +51,7 @@ public:
 	VideoLowWindow(QWidget * parent = nullptr);
 	~VideoLowWindow();
 	void connectSlots();
+	void showEvent(QShowEvent* event) override;
 
 private:
 	CodecConfig getCodecConfig();

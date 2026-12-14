@@ -23,9 +23,9 @@ The GUI is made with [Qt 5.15.2](https://www.qt.io/).
 - supports AMD AMF and NVIDIA NVENC hardware encoding
 - view third-party license information from Help > About VideoLow
 
-![Main Window](https://user-images.githubusercontent.com/29144928/206918013-8584c8d9-c00f-4f2b-b3bf-8848a5af1377.png)
+![Main Window](screenshots/main-window.png)
 
-![Trim Window](https://user-images.githubusercontent.com/29144928/206918099-7c68bcff-838a-4ad8-ac36-2995273cbf69.png)
+![Review Window](screenshots/review-window.png)
 
 
 # Build

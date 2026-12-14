@@ -2,9 +2,9 @@
 
 #include <QWidget>
 #include <QTime>
+#include <QMediaPlayer>
 #include <memory>
 
-class QMediaPlayer;
 struct Video;
 
 QT_BEGIN_NAMESPACE
@@ -23,6 +23,7 @@ public:
 	void loadVideo(Video const & video);
 	void setInitialStartAndEnd(QTime const & start, QTime const & end);
 	void closeEvent(QCloseEvent * event) override;
+	void showEvent(QShowEvent* event) override;
 
 signals:
 	void newCutInformation(QTime start, QTime end, bool cancelled);
@@ -32,6 +33,8 @@ private slots:
 	void cancel();
 
 	void positionUpdated(qint64 pos);
+	void playbackStateChanged(QMediaPlayer::State state);
+	void togglePlayback();
 	void currentTimeEdited();
 	void startTimeEdited();
 	void endTimeEdited();

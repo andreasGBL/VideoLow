@@ -4,6 +4,7 @@
 #include "include/VideoCutWindow/videocutwindow.h"
 #include "include/ffmpegwrapper.h"
 #include "include/videolowpaths.h"
+#include "include/windowsizing.h"
 
 #include "include/structs.h"
 
@@ -30,6 +31,7 @@ VideoLowWindow::VideoLowWindow(QWidget* parent)
 {
 
 	ui->setupUi(this);
+	WindowSizing::makeScrollable(ui->centralwidget, ui->verticalLayoutWidget, QSize(771, 900));
 	auto* helpMenu = ui->menubar->addMenu(tr("&Help"));
 	auto* aboutAction = helpMenu->addAction(tr("About VideoLow"));
 	QObject::connect(aboutAction, &QAction::triggered, this, [this]() {
@@ -59,13 +61,11 @@ LGPL version 3: <a href="https://www.gnu.org/licenses/lgpl-3.0.html">gnu.org/lic
 		layout->addWidget(text);
 		dialog.exec();
 	});
-	ui->centralwidget->resize(width() - 10, height() - 10);
 	loadHardwareAccelerationSettings();
 	ui->HardwareAccelerationComboBox->update();
 	ui->DropWidget->setPreviewLabelPointer(ui->PreviewLabel);
 	ui->PreviewLabel->setDropWidgetPointer(ui->DropWidget);
 	connectSlots();
-	setWindowFlags(Qt::Window | Qt::MSWindowsFixedSizeDialogHint);
 	this->statusBar()->setSizeGripEnabled(false);
 	//fill Comboboxes with content
 	for (int i = 0; i < AUDIO_CODEC::UNSUPPORTED_AUDIO; i++) {
@@ -79,6 +79,12 @@ LGPL version 3: <a href="https://www.gnu.org/licenses/lgpl-3.0.html">gnu.org/lic
 }
 
 VideoLowWindow::~VideoLowWindow() = default;
+
+void VideoLowWindow::showEvent(QShowEvent* event)
+{
+	QMainWindow::showEvent(event);
+	WindowSizing::fitToScreen(this, QSize(773, 944));
+}
 
 void VideoLowWindow::connectSlots()
 {

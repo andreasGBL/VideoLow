@@ -28,16 +28,21 @@ add_executable(${PROJECT_NAME}
     include/filepreviewwidget.h
     include/ffmpegwrapper.h
     include/videolowpaths.h
+    include/videolowstyle.h
+    include/windowsizing.h
     include/structs.h
     include/VideoCutWindow/videocutwindow.h
     include/VideoCutWindow/videoplayerwidget.h
     src/main.cpp
+    src/videolowstyle.cpp
+    src/windowsizing.cpp
     src/filedropwidget.cpp
     src/ffmpegwrapper.cpp
     src/videolowwindow.cpp
     src/VideoCutWindow/videocutwindow.cpp
     src/videolowwindow.ui
     src/VideoCutWindow/videocutwindow.ui
+    resources/videolow.qrc
 )
 
 
@@ -47,6 +52,8 @@ set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "${CMAKE_EXE_LINKER_FLAGS_RELWITHDEBIN
 set(CMAKE_EXE_LINKER_FLAGS_MINSIZEREL "${CMAKE_EXE_LINKER_FLAGS_MINSIZEREL} /SUBSYSTEM:WINDOWS")
 
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt5::Widgets Qt5::Multimedia Qt5::MultimediaWidgets Qt5::WinMain)
+target_compile_options(${PROJECT_NAME} PRIVATE
+    "$<$<CXX_COMPILER_ID:MSVC>:/FI${CMAKE_CURRENT_SOURCE_DIR}/include/msvc_qt_compat.h>")
 
 #deploy QT libraries
 get_target_property(_qmake_executable Qt5::qmake IMPORTED_LOCATION)

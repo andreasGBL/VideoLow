@@ -1,5 +1,6 @@
 #include "include/videolowwindow.h"
 #include "include/videolowpaths.h"
+#include "include/videolowstyle.h"
 
 #include <QApplication>
 #include <QByteArray>
@@ -66,8 +67,12 @@ bool extractExecutable(const QString& fileName, QString& error)
 
 int main(int argc, char *argv[])
 {
+    QApplication::setHighDpiScaleFactorRoundingPolicy(
+        Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
     QApplication a(argc, argv);
+    VideoLowStyle::apply(a);
     QString startupError;
     if (!extractExecutable("ffmpeg.exe", startupError) ||
         !extractExecutable("ffprobe.exe", startupError)) {
