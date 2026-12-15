@@ -270,6 +270,8 @@ void VideoLowWindow::handleExportStart(bool started)
 			: error);
 		return;
 	}
+	if (!ffmpeg->isExporting())
+		return;
 	setExportControlsEnabled(false);
 	ui->DropWidget->setDropsBlocked(true);
 	ui->reviewVideoButton->setEnabled(false);
