@@ -38,7 +38,7 @@ VideoLowWindow::VideoLowWindow(QWidget* parent)
 	ui->setupUi(this);
 	exportSpinner = new LoadingSpinner(ui->ErrorLabel);
 	ui->ErrorLabel->setTextFormat(Qt::RichText);
-	ui->ErrorLabel->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
+	ui->ErrorLabel->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
 	ui->ErrorLabel->setOpenExternalLinks(false);
 	WindowSizing::makeScrollable(ui->centralwidget, ui->verticalLayoutWidget, QSize(771, 900));
 	auto* helpMenu = ui->menubar->addMenu(tr("&Help"));
