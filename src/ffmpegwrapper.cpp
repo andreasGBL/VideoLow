@@ -34,11 +34,12 @@ FFMPEGWrapper::FFMPEGWrapper(QObject* parent)
 		this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
 			emit exportFinished(
 				exitStatus == QProcess::NormalExit && exitCode == 0,
-				currentHardwareAcceleration);
+				currentHardwareAcceleration,
+				currentOutputPath);
 		});
 	connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
 		if (error == QProcess::FailedToStart)
-			emit exportFinished(false, currentHardwareAcceleration);
+			emit exportFinished(false, currentHardwareAcceleration, currentOutputPath);
 	});
 }
 
@@ -50,12 +51,22 @@ FFMPEGWrapper::~FFMPEGWrapper()
 
 bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings, const Resolution& res, const CodecConfig& codec, const ExportSettings & exports, bool hardwareAcceleration)
 {
-	if (process->state() != QProcess::NotRunning)
+	startError.clear();
+	if (process->state() != QProcess::NotRunning) {
+		startError = "An export is already running.";
 		return false;
+	}
+
+	const QFileInfo source(video.filePath);
+	if (!source.exists() || !source.isFile()) {
+		startError = "Source file not found. It may have been moved or deleted.";
+		return false;
+	}
 
 	currentHardwareAcceleration = hardwareAcceleration;
 	const QString& filePath = video.filePath;
 	QString expFilePath = getExportFilePath(filePath, exports.audioOnly, codec.audioCodecName);
+	currentOutputPath = expFilePath;
 	std::cout << "Export File Path: " << expFilePath.toStdString().c_str() << std::endl;
 	QStringList arguments;
 	arguments << "-y";
@@ -122,6 +133,11 @@ bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings,
 bool FFMPEGWrapper::isExporting() const
 {
 	return process->state() != QProcess::NotRunning;
+}
+
+QString FFMPEGWrapper::lastStartError() const
+{
+	return startError;
 }
 
 QString FFMPEGWrapper::getExportFilePath(QString const& filePath, bool audioOnly, const QString & audioFileType)

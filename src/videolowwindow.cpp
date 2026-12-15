@@ -5,13 +5,17 @@
 #include "include/ffmpegwrapper.h"
 #include "include/videolowpaths.h"
 #include "include/windowsizing.h"
+#include "include/loadingspinner.h"
 
 #include "include/structs.h"
 
 #include <QString>
 #include <QAction>
+#include <QDir>
 #include <QDialog>
 #include <QMenu>
+#include <QFileInfo>
+#include <QProcess>
 #include <QSettings>
 #include <QTextBrowser>
 #include <QVBoxLayout>
@@ -31,8 +35,38 @@ VideoLowWindow::VideoLowWindow(QWidget* parent)
 {
 
 	ui->setupUi(this);
+	exportSpinner = new LoadingSpinner(ui->ErrorLabel);
+	ui->ErrorLabel->setTextFormat(Qt::RichText);
+	ui->ErrorLabel->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
+	ui->ErrorLabel->setOpenExternalLinks(false);
 	WindowSizing::makeScrollable(ui->centralwidget, ui->verticalLayoutWidget, QSize(771, 900));
 	auto* helpMenu = ui->menubar->addMenu(tr("&Help"));
+	auto* howToAction = helpMenu->addAction(tr("How to use"));
+	QObject::connect(howToAction, &QAction::triggered, this, [this]() {
+		QDialog dialog(this);
+		dialog.setWindowTitle(tr("How to use VideoLow"));
+		dialog.resize(620, 470);
+		auto* layout = new QVBoxLayout(&dialog);
+		auto* text = new QTextBrowser(&dialog);
+		text->setHtml(tr(R"HTML(
+<h2>Quick start</h2>
+<ol>
+<li><b>Import:</b> Drag and drop a supported video or audio file onto the left side of the app.</li>
+<li><b>Trim:</b> Choose start/end times directly, or open <b>Review Media</b>. Play the media and use the boundary buttons for start and end points, then confirm.</li>
+<li><b>Choose output:</b> Select video codec, bitrate, resolution, frame rate, audio codec, and hardware acceleration.</li>
+<li><b>Export:</b> Use <b>Export</b> for custom settings or a quick H.264/HEVC preset.</li>
+<li><b>Trim without re-encoding (faster):</b> Enable <b>Trim Media</b>, then choose <b>Only Trim Media</b>.</li>
+</ol>
+<h3>Audio files</h3>
+<p>Audio-only files switch to the Audio tab. Use <b>Audio Only</b> to save AAC or MP3 output.</p>
+<h3>Output location</h3>
+<p>The exported file is saved in the same folder. After completion, click the saved filename in the status area to reveal it in Explorer.</p>
+<h3>Tip</h3>
+<p>If hardware encoding fails, update the GPU driver or select <b>None</b> to use CPU encoding.</p>
+)HTML"));
+		layout->addWidget(text);
+		dialog.exec();
+	});
 	auto* aboutAction = helpMenu->addAction(tr("About VideoLow"));
 	QObject::connect(aboutAction, &QAction::triggered, this, [this]() {
 		QDialog dialog(this);
@@ -88,7 +122,10 @@ void VideoLowWindow::showEvent(QShowEvent* event)
 
 void VideoLowWindow::connectSlots()
 {
-	QObject::connect(ui->trimVideoCheckBox, &QCheckBox::toggled, ui->trimVideoButton, &QPushButton::setEnabled);
+	QObject::connect(ui->trimVideoCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+		ui->trimVideoButton->setEnabled(checked && currentVideo &&
+			!mediaAnalysisInProgress && !ffmpeg->isExporting());
+	});
 	QObject::connect(ui->CodecComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &VideoLowWindow::codecConfigChanged);
 	QObject::connect(ui->HardwareAccelerationComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &VideoLowWindow::codecConfigChanged);
 	QObject::connect(ui->HardwareAccelerationComboBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
@@ -116,10 +153,12 @@ void VideoLowWindow::connectSlots()
 
 	QObject::connect(ui->DropWidget, &FileDropWidget::newVideoFileDropped, this, &VideoLowWindow::newVideoFile);
 	QObject::connect(ui->DropWidget, &FileDropWidget::mediaAnalysisFailed, this, &VideoLowWindow::handleMediaAnalysisFailed);
+	QObject::connect(ui->DropWidget, &FileDropWidget::mediaAnalysisStarted, this, &VideoLowWindow::handleMediaAnalysisStarted);
 
 	QObject::connect(ui->AudioOnlyCheckBox, &QCheckBox::toggled, this, &VideoLowWindow::uncheckRemoveAudio);
 	QObject::connect(ui->RemoveAudioCheckBox, &QCheckBox::toggled, this, &VideoLowWindow::uncheckAudioOnly);
 	QObject::connect(ffmpeg.get(), &FFMPEGWrapper::exportFinished, this, &VideoLowWindow::handleExportFinished);
+	QObject::connect(ui->ErrorLabel, &QLabel::linkActivated, this, &VideoLowWindow::revealExportedFile);
 }
 
 void VideoLowWindow::loadHardwareAccelerationSettings()
@@ -223,16 +262,26 @@ void VideoLowWindow::quickHEVC(double MBitRate)
 void VideoLowWindow::handleExportStart(bool started)
 {
 	if (!started) {
-		ui->ErrorLabel->setText(tr("An export is already running or FFmpeg could not be started."));
+		const QString error = ffmpeg->lastStartError();
+		ui->ErrorLabel->setText(error.isEmpty()
+			? tr("FFmpeg could not be started.")
+			: error);
 		return;
 	}
 	setExportControlsEnabled(false);
+	ui->DropWidget->setDropsBlocked(true);
+	ui->reviewVideoButton->setEnabled(false);
 	ui->ErrorLabel->setText(tr("Exporting..."));
+	exportSpinner->move(12, (ui->ErrorLabel->height() - exportSpinner->height()) / 2);
+	exportSpinner->start();
 }
 
-void VideoLowWindow::handleExportFinished(bool success, bool hardwareAcc)
+void VideoLowWindow::handleExportFinished(bool success, bool hardwareAcc, const QString& outputPath)
 {
+	exportSpinner->stop();
 	setExportControlsEnabled(true);
+	ui->DropWidget->setDropsBlocked(false);
+	ui->reviewVideoButton->setEnabled(currentVideo && currentVideo->hasVideo);
 	QString text("Error during Export!");
 	if (hardwareAcc)
 		text += " Update your drivers or try other settings!";
@@ -242,15 +291,41 @@ void VideoLowWindow::handleExportFinished(bool success, bool hardwareAcc)
 	}
 	else {
 		std::cout << "Successful export!" << std::endl;
-		ui->ErrorLabel->clear();
+		lastExportPath = QDir::toNativeSeparators(QFileInfo(outputPath).absoluteFilePath());
+		ui->ErrorLabel->setText(tr(
+			"Saved as: <a href=\"export\"><span style=\"color:#aebcff;\">%1</span></a>"
+		).arg(QFileInfo(lastExportPath).fileName().toHtmlEscaped()));
 	}
+}
+
+void VideoLowWindow::revealExportedFile(const QString&)
+{
+	if (lastExportPath.isEmpty() || !QFileInfo::exists(lastExportPath))
+		return;
+
+	QProcess::startDetached(
+		"explorer.exe",
+		{ "/select,", lastExportPath });
 }
 
 void VideoLowWindow::handleMediaAnalysisFailed()
 {
+	mediaAnalysisInProgress = false;
+	currentVideo.reset();
+	exportSpinner->stop();
+	setExportControlsEnabled(false);
+	ui->reviewVideoButton->setEnabled(false);
+	ui->ErrorLabel->setText(tr("File analysis failed."));
+}
+
+void VideoLowWindow::handleMediaAnalysisStarted()
+{
+	mediaAnalysisInProgress = true;
 	currentVideo.reset();
 	setExportControlsEnabled(false);
 	ui->reviewVideoButton->setEnabled(false);
+	ui->DropWidget->setDropsBlocked(true);
+	ui->ErrorLabel->setText(tr("Analyzing file..."));
 }
 
 void VideoLowWindow::setQuickExportsEnabled(bool enabled)
@@ -269,11 +344,14 @@ void VideoLowWindow::setQuickExportsEnabled(bool enabled)
 void VideoLowWindow::setExportControlsEnabled(bool enabled)
 {
 	const bool supportedMedia = currentVideo &&
-		(currentVideo->hasVideo || currentVideo->hasAudio);
+		(currentVideo->hasVideo || currentVideo->hasAudio) &&
+		!mediaAnalysisInProgress;
 	const bool supportedVideo = supportedMedia && currentVideo->hasVideo;
 	ui->ExportButton->setEnabled(enabled && supportedMedia);
+	ui->reviewVideoButton->setEnabled(enabled && supportedVideo);
 	setQuickExportsEnabled(enabled && supportedVideo);
-	ui->trimVideoButton->setEnabled(enabled && ui->trimVideoCheckBox->isChecked());
+	ui->trimVideoButton->setEnabled(enabled && supportedMedia &&
+		ui->trimVideoCheckBox->isChecked());
 }
 
 TrimSettings VideoLowWindow::getTrimSettings()
@@ -453,6 +531,9 @@ void VideoLowWindow::uncheckAudioOnly(bool isRemoveAudioChecked)
 
 void VideoLowWindow::newVideoFile(Video const& vid)
 {
+	mediaAnalysisInProgress = false;
+	ui->DropWidget->setDropsBlocked(ffmpeg->isExporting());
+	ui->ErrorLabel->clear();
 	ui->SettingsTab->setCurrentIndex(0);
 	ui->AudioTab->setEnabled(true);
 	ui->VideoTab->setEnabled(true);
@@ -476,7 +557,7 @@ void VideoLowWindow::newVideoFile(Video const& vid)
 	bool unsupportedAudio = !vid.hasAudio;
 	const bool supportedMedia = !unsupportedVideo || !unsupportedAudio;
 	setExportControlsEnabled(!ffmpeg->isExporting() && supportedMedia);
-	ui->reviewVideoButton->setEnabled(!unsupportedVideo);
+	ui->reviewVideoButton->setEnabled(!unsupportedVideo && !ffmpeg->isExporting());
 
 	QTime zero(0, 0);
 	ui->trimVideoCheckBox->setChecked(false);

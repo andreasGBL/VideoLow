@@ -47,6 +47,10 @@ void fitToScreen(QWidget* window, const QSize& contentSize)
 	const QSize target = contentSize.boundedTo(maximum);
 
 	window->resize(target);
+	if (auto* scrollArea = window->findChild<QScrollArea*>()) {
+		scrollArea->setGeometry(scrollArea->parentWidget()->contentsRect());
+		scrollArea->show();
+	}
 	const QSize outerSize = window->frameSize();
 	window->move(
 		available.x() + (available.width() - outerSize.width()) / 2,

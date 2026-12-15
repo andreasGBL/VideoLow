@@ -1,5 +1,6 @@
 #include "include/filedropwidget.h"
 #include "include/videolowpaths.h"
+#include "include/loadingspinner.h"
 
 #include <include/structs.h>
 
@@ -14,6 +15,7 @@
 #include <QJsonObject>
 #include <QFont>
 #include <QProcess>
+#include <QStyle>
 #include <QUuid>
 #include <QStringList>
 #include <QUrl>
@@ -152,7 +154,9 @@ FileDropWidget::FileDropWidget(QWidget * parent)
 	setFrameStyle(QFrame::Sunken | QFrame::StyledPanel);
 	setAlignment(Qt::AlignCenter);
 	setAcceptDrops(true);
+	setProperty("dropsBlocked", false);
 	clear();
+	thumbnailSpinner = new LoadingSpinner(this);
 	probeProcess->setProcessChannelMode(QProcess::SeparateChannels);
 	thumbnailProcess->setProcessChannelMode(QProcess::MergedChannels);
 	connect(probeProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
@@ -180,6 +184,21 @@ FileDropWidget::~FileDropWidget()
 	removePendingThumbnail();
 }
 
+void FileDropWidget::setDropsBlocked(bool blocked)
+{
+	dropsBlocked = blocked;
+	setProperty("dropsBlocked", blocked);
+	style()->unpolish(this);
+	style()->polish(this);
+	update();
+}
+
+void FileDropWidget::setPreviewLabelPointer(QLabel* preview)
+{
+	previewLabel = preview;
+	thumbnailSpinner->setParent(previewLabel);
+}
+
 void FileDropWidget::clear()
 {
 	if (!hasDrop)
@@ -189,6 +208,11 @@ void FileDropWidget::clear()
 
 void FileDropWidget::dragEnterEvent(QDragEnterEvent * event)
 {
+	if (dropsBlocked || probeProcess->state() != QProcess::NotRunning ||
+		thumbnailProcess->state() != QProcess::NotRunning) {
+		event->ignore();
+		return;
+	}
 	if (acceptMimeType(event->mimeData())) {
 		event->acceptProposedAction();
 		if (!hasDrop)
@@ -199,6 +223,11 @@ void FileDropWidget::dragEnterEvent(QDragEnterEvent * event)
 
 void FileDropWidget::dragMoveEvent(QDragMoveEvent * event)
 {
+	if (dropsBlocked || probeProcess->state() != QProcess::NotRunning ||
+		thumbnailProcess->state() != QProcess::NotRunning) {
+		event->ignore();
+		return;
+	}
 	if (acceptMimeType(event->mimeData()))
 		event->acceptProposedAction();
 }
@@ -213,6 +242,12 @@ void FileDropWidget::dropEvent(QDropEvent * event)
 {
 	setBackgroundRole(QPalette::Window);
 	const QMimeData * mimeData = event->mimeData();
+	if (dropsBlocked) {
+		QMessageBox::information(this, tr("Export in progress"),
+			tr("Wait for the current export to finish before loading another file."));
+		event->ignore();
+		return;
+	}
 	if (acceptMimeType(mimeData)) {
 		QString path = mimeData->urls().first().toLocalFile();
 		bool unsupported_chars = false;
@@ -236,12 +271,13 @@ void FileDropWidget::dropEvent(QDropEvent * event)
 		}
 		std::cout << "New File: " << path.toStdString() << std::endl;
 		setText(tr(breakLines(path, 40).toStdString().c_str()));
-		setEnabled(false);
+		setDropsBlocked(true);
 		pendingPath = path;
 		pendingProbeError.clear();
 		removePendingThumbnail();
 		setPreviewMessage(tr("Analyzing media..."));
 		previewLabel->setPixmap(QPixmap());
+		emit mediaAnalysisStarted();
 
 		probeProcess->start(VideoLowPaths::ffprobeExecutable(),
 			QStringList() << "-hide_banner" << "-show_streams" << "-show_format"
@@ -268,12 +304,18 @@ void FileDropWidget::probeFinished(int exitCode)
 		return;
 	}
 	if (!pendingVideo->hasVideo) {
+		thumbnailSpinner->stop();
 		previewLabel->setPixmap(QPixmap());
 		setPreviewMessage(tr("Audio only mode"), true);
 		finishImport();
 		return;
 	}
 
+	setPreviewMessage(tr("Loading thumbnail..."));
+	thumbnailSpinner->move(
+		(std::max)(0, previewLabel->width() / 2 - 105),
+		(std::max)(0, previewLabel->height() / 2 - thumbnailSpinner->height() / 2));
+	thumbnailSpinner->start();
 	int milliseconds = pendingVideo->length.msecsSinceStartOfDay() / 2;
 	QTime thumbnailTime = QTime::fromMSecsSinceStartOfDay(std::min(milliseconds, 3000));
 	pendingThumbnailPath = QDir(VideoLowPaths::temporaryDirectory()).filePath(
@@ -289,6 +331,7 @@ void FileDropWidget::thumbnailFinished(int exitCode)
 {
 	if (!pendingVideo)
 		return;
+	thumbnailSpinner->stop();
 	QPixmap thumbnail;
 	if (exitCode == 0 && QFileInfo(pendingThumbnailPath).isFile())
 		thumbnail.load(pendingThumbnailPath);
@@ -313,7 +356,8 @@ void FileDropWidget::analysisFailed(const QString& message)
 	pendingProbeError.clear();
 	pendingVideo.reset();
 	removePendingThumbnail();
-	setEnabled(true);
+	setDropsBlocked(false);
+	thumbnailSpinner->stop();
 	previewLabel->setPixmap(QPixmap());
 	setPreviewMessage(tr("Unable to load media."));
 	emit mediaAnalysisFailed();
@@ -328,8 +372,9 @@ void FileDropWidget::finishImport()
 	pendingPath.clear();
 	pendingVideo.reset();
 	removePendingThumbnail();
+	thumbnailSpinner->stop();
 	hasDrop = true;
-	setEnabled(true);
+	setDropsBlocked(false);
 }
 
 void FileDropWidget::removePendingThumbnail()

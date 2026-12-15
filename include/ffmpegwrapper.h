@@ -33,13 +33,16 @@ public:
 	~FFMPEGWrapper() override;
 	bool exportFile(Video const & video, TrimSettings const & settings, Resolution const & res, CodecConfig const & codec, ExportSettings const & exports, bool hardwareAcceleration);
 	bool isExporting() const;
+	QString lastStartError() const;
 
 signals:
-	void exportFinished(bool success, bool hardwareAcceleration);
+	void exportFinished(bool success, bool hardwareAcceleration, const QString& outputPath);
 
 private:
 	QProcess* process;
 	bool currentHardwareAcceleration = false;
+	QString currentOutputPath;
+	QString startError;
 
 	QString getExportFilePath(QString const& filePath, bool audioOnly, const QString & audioFileType);
 

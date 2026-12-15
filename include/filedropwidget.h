@@ -9,6 +9,7 @@ struct Video;
 class QString;
 class QMimeData;
 class QProcess;
+class LoadingSpinner;
 
 class FileDropWidget : public QLabel
 {
@@ -16,10 +17,9 @@ class FileDropWidget : public QLabel
 public:
 	explicit FileDropWidget(QWidget * parent = nullptr);
 	~FileDropWidget() override;
-	void setPreviewLabelPointer(QLabel * preview)
-	{
-		previewLabel = preview;
-	}
+	void setDropsBlocked(bool blocked);
+	bool areDropsBlocked() const { return dropsBlocked; }
+	void setPreviewLabelPointer(QLabel* preview);
 	void passDropEvent(QDropEvent * event)
 	{
 		dropEvent(event);
@@ -30,6 +30,7 @@ public slots:
 signals:
 	void newVideoFileDropped(Video const & video);
 	void mediaAnalysisFailed();
+	void mediaAnalysisStarted();
 
 protected:
 	void dragEnterEvent(QDragEnterEvent * event) override;
@@ -41,12 +42,14 @@ protected:
 
 private:
 	bool hasDrop = false;
+	bool dropsBlocked = false;
 	QProcess* probeProcess;
 	QProcess* thumbnailProcess;
 	QString pendingPath;
 	QString pendingProbeError;
 	QString pendingThumbnailPath;
 	std::unique_ptr<Video> pendingVideo;
+	LoadingSpinner* thumbnailSpinner = nullptr;
 
 	QString breakLines(QString str, int maxChars);
 	QLabel * previewLabel;

@@ -156,6 +156,11 @@ void VideoLowStyle::apply(QApplication& application)
 			background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
 				stop:0 #6f8aff, stop:1 #ad6dff);
 		}
+		QPushButton#ExportButton:disabled {
+			color: #737d8d;
+			background: rgba(255, 255, 255, 7);
+			border-color: rgba(255, 255, 255, 12);
+		}
 		QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit, QLineEdit {
 			color: #edf3fa;
 			background: rgba(8, 13, 21, 145);
@@ -373,10 +378,15 @@ void VideoLowStyle::apply(QApplication& application)
 			border-radius: 18px;
 			padding: 18px;
 		}
-		FileDropWidget#DropWidget:hover {
+		FileDropWidget#DropWidget[dropsBlocked="false"]:hover {
 			color: #edf3fa;
 			background: rgba(95, 124, 255, 22);
 			border-color: rgba(126, 151, 255, 155);
+		}
+		FileDropWidget#DropWidget[dropsBlocked="true"] {
+			color: #8c96a6;
+			background: rgba(255, 255, 255, 7);
+			border-color: rgba(151, 177, 220, 30);
 		}
 		QLabel#ErrorLabel {
 			color: #ff9eae;

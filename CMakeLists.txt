@@ -29,12 +29,14 @@ add_executable(${PROJECT_NAME}
     include/ffmpegwrapper.h
     include/videolowpaths.h
     include/videolowstyle.h
+    include/loadingspinner.h
     include/windowsizing.h
     include/structs.h
     include/VideoCutWindow/videocutwindow.h
     include/VideoCutWindow/videoplayerwidget.h
     src/main.cpp
     src/videolowstyle.cpp
+    src/loadingspinner.cpp
     src/windowsizing.cpp
     src/filedropwidget.cpp
     src/ffmpegwrapper.cpp

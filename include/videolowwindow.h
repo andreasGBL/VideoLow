@@ -10,6 +10,7 @@ struct Video;
 
 class QTime;
 class QString;
+class LoadingSpinner;
 #include <QMainWindow>
 #include <memory>
 
@@ -41,8 +42,10 @@ private slots:
 	void endTimeEdited();
 	void uncheckRemoveAudio(bool isAudioOnlyChecked);
 	void uncheckAudioOnly(bool isRemoveAudioChecked);
-	void handleExportFinished(bool success, bool hardwareAcc);
+	void handleExportFinished(bool success, bool hardwareAcc, const QString& outputPath);
 	void handleMediaAnalysisFailed();
+	void handleMediaAnalysisStarted();
+	void revealExportedFile(const QString& link);
 
 public slots:
 	void newVideoFile(Video const & vid);
@@ -68,6 +71,9 @@ private:
 	std::unique_ptr<Ui::VideoLowWindow> ui;
 	std::unique_ptr<VideoCutWindow> cutWindow;
 	std::unique_ptr<Video> currentVideo;
+	LoadingSpinner* exportSpinner = nullptr;
+	QString lastExportPath;
+	bool mediaAnalysisInProgress = false;
 };
 
 
