@@ -18,6 +18,7 @@
 #include <QProcess>
 #include <QSettings>
 #include <QTextBrowser>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <iostream>
 
@@ -118,6 +119,7 @@ void VideoLowWindow::showEvent(QShowEvent* event)
 {
 	QMainWindow::showEvent(event);
 	WindowSizing::fitToScreen(this, QSize(773, 944));
+	QTimer::singleShot(0, this, [this]() { WindowSizing::applyDarkTitleBar(this); });
 }
 
 void VideoLowWindow::connectSlots()

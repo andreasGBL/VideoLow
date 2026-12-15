@@ -9,6 +9,7 @@
 #include <QTimeEdit>
 #include <QCloseEvent>
 #include <QMediaPlayer>
+#include <QTimer>
 #include <QResizeEvent>
 #include <QScrollArea>
 
@@ -56,6 +57,7 @@ void VideoCutWindow::showEvent(QShowEvent* event)
 {
 	QWidget::showEvent(event);
 	WindowSizing::fitToScreen(this, QSize(820, 612));
+	QTimer::singleShot(0, this, [this]() { WindowSizing::applyDarkTitleBar(this); });
 }
 
 void VideoCutWindow::resizeEvent(QResizeEvent* event)

@@ -9,6 +9,12 @@
 #include <QWindow>
 #include <algorithm>
 
+#ifdef Q_OS_WIN
+#include <dwmapi.h>
+#include <windows.h>
+#pragma comment(lib, "dwmapi")
+#endif
+
 namespace WindowSizing {
 void makeScrollable(QWidget* host, QWidget* content, const QSize& contentSize)
 {
@@ -42,8 +48,8 @@ void fitToScreen(QWidget* window, const QSize& contentSize)
 	const QRect available = screen->availableGeometry();
 	const QSize frameExtra = window->frameSize() - window->size();
 	const QSize maximum(
-		std::max(1, available.width() - frameExtra.width() - 32),
-		std::max(1, available.height() - frameExtra.height() - 32));
+		(std::max)(1, available.width() - frameExtra.width() - 32),
+		(std::max)(1, available.height() - frameExtra.height() - 32));
 	const QSize target = contentSize.boundedTo(maximum);
 
 	window->resize(target);
@@ -62,5 +68,23 @@ void fitToScreen(QWidget* window, const QSize& contentSize)
 			fitToScreen(window, contentSize);
 		});
 	}
+}
+
+void applyDarkTitleBar(QWidget* window)
+{
+#ifdef Q_OS_WIN
+	if (!window->windowHandle())
+		return;
+
+	HWND handle = reinterpret_cast<HWND>(window->windowHandle()->winId());
+	const BOOL darkMode = TRUE;
+	const COLORREF captionColor = RGB(17, 26, 40);
+	const COLORREF textColor = RGB(235, 241, 248);
+
+	const int useImmersiveDarkMode = 20;
+	DwmSetWindowAttribute(handle, useImmersiveDarkMode, &darkMode, sizeof(darkMode));
+	DwmSetWindowAttribute(handle, 35, &captionColor, sizeof(captionColor));
+	DwmSetWindowAttribute(handle, 36, &textColor, sizeof(textColor));
+#endif
 }
 }
