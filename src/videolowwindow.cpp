@@ -323,6 +323,8 @@ void VideoLowWindow::handleMediaAnalysisFailed()
 void VideoLowWindow::handleMediaAnalysisStarted()
 {
 	mediaAnalysisInProgress = true;
+	if (cutWindow->isVisible())
+		cutWindow->close();
 	currentVideo.reset();
 	setExportControlsEnabled(false);
 	ui->reviewVideoButton->setEnabled(false);
