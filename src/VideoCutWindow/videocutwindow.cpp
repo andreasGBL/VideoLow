@@ -9,6 +9,9 @@
 #include <QTimeEdit>
 #include <QCloseEvent>
 #include <QMediaPlayer>
+#include <QTimer>
+#include <QResizeEvent>
+#include <QScrollArea>
 
 VideoCutWindow::VideoCutWindow(QWidget * parent)
 	: QWidget(parent)
@@ -35,7 +38,7 @@ VideoCutWindow::VideoCutWindow(QWidget * parent)
 	ui->cancelButton->setIcon(QIcon(":/icons/cancel.svg"));
 	ui->cancelButton->setToolTip(tr("Cancel"));
 	ui->cancelButton->setAccessibleName(tr("Cancel"));
-	mediaPlayer = new QMediaPlayer(this);
+	mediaPlayer = std::make_unique<QMediaPlayer>(this);
 	mediaPlayer->setVideoOutput(ui->PlayerWidget);
 	mediaPlayer->setAudioRole(QAudio::VideoRole);
 	mediaPlayer->setNotifyInterval(10);
@@ -54,6 +57,20 @@ void VideoCutWindow::showEvent(QShowEvent* event)
 {
 	QWidget::showEvent(event);
 	WindowSizing::fitToScreen(this, QSize(820, 612));
+	QTimer::singleShot(0, this, [this]() { WindowSizing::applyDarkTitleBar(this); });
+}
+
+void VideoCutWindow::resizeEvent(QResizeEvent* event)
+{
+	QWidget::resizeEvent(event);
+	if (auto* scrollArea = findChild<QScrollArea*>()) {
+		scrollArea->setGeometry(rect());
+		scrollArea->show();
+		if (scrollArea->widget())
+			scrollArea->widget()->show();
+	}
+	ui->PlayerWidget->show();
+	ui->verticalLayoutWidget->show();
 }
 
 void VideoCutWindow::resetAll()
@@ -75,6 +92,15 @@ void VideoCutWindow::loadVideo(Video const & video)
 	ui->videoLengthTimeEdit->setTime(video.length);
 }
 
+void VideoCutWindow::releaseMedia()
+{
+	mediaPlayer->stop();
+	mediaPlayer->setMedia(QMediaContent());
+	currentVideo = nullptr;
+	wasPlayingBeforeSliderWasPressed = false;
+	playbackStateChanged(QMediaPlayer::StoppedState);
+}
+
 void VideoCutWindow::setInitialStartAndEnd(QTime const & start, QTime const & end)
 {
 	ui->StartTimeEdit->setTime(start);
@@ -84,10 +110,7 @@ void VideoCutWindow::setInitialStartAndEnd(QTime const & start, QTime const & en
 void VideoCutWindow::closeWindow(QTime start, QTime end, bool cancelled)
 {
 	emit newCutInformation(start, end, cancelled);
-	// only pause when the end of the video isn't reached yet to prevent weird "DirectShowPlayerService::doRender: Unresolved error code 0x80040218 (IDispatch error #24)" bug:
-	if (getTimeForVideoPosition(mediaPlayer->position()) < currentVideo->length) { 
-		mediaPlayer->pause(); 
-	}
+	releaseMedia();
 	this->setVisible(false);
 }
 
@@ -251,10 +274,10 @@ void VideoCutWindow::connectSlots()
 	QObject::connect(ui->cancelButton, &QPushButton::clicked, this, &VideoCutWindow::cancel);
 
 	QObject::connect(ui->PlayPauseButton, &QPushButton::clicked, this, &VideoCutWindow::togglePlayback);
-	QObject::connect(mediaPlayer, &QMediaPlayer::stateChanged, this, &VideoCutWindow::playbackStateChanged);
+	QObject::connect(mediaPlayer.get(), &QMediaPlayer::stateChanged, this, &VideoCutWindow::playbackStateChanged);
 
-	QObject::connect(mediaPlayer, &QMediaPlayer::positionChanged, this, &VideoCutWindow::positionUpdated);
-	QObject::connect(ui->VolumeSlider, &QSlider::valueChanged, mediaPlayer, &QMediaPlayer::setVolume);
+	QObject::connect(mediaPlayer.get(), &QMediaPlayer::positionChanged, this, &VideoCutWindow::positionUpdated);
+	QObject::connect(ui->VolumeSlider, &QSlider::valueChanged, mediaPlayer.get(), &QMediaPlayer::setVolume);
 
 	QObject::connect(ui->StartButton, &QPushButton::clicked, this, &VideoCutWindow::setStart);
 	QObject::connect(ui->EndButton, &QPushButton::clicked, this, &VideoCutWindow::setEnd);

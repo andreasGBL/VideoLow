@@ -24,6 +24,7 @@ public:
 	void setInitialStartAndEnd(QTime const & start, QTime const & end);
 	void closeEvent(QCloseEvent * event) override;
 	void showEvent(QShowEvent* event) override;
+	void resizeEvent(QResizeEvent* event) override;
 
 signals:
 	void newCutInformation(QTime start, QTime end, bool cancelled);
@@ -50,7 +51,9 @@ private slots:
 
 private:
 	void connectSlots();
+	void createMediaPlayer();
 	void closeWindow(QTime start, QTime end, bool cancelled);
+	void releaseMedia();
 
 	QTime getTimeForVideoPosition(qint64 pos);
 	QTime getTimeFromMS(int ms);
@@ -67,8 +70,8 @@ private:
 	double getVidMS();
 
 	std::unique_ptr<Ui::VideoCutWindow> ui;
-	QMediaPlayer * mediaPlayer;
-	Video const * currentVideo;
+	std::unique_ptr<QMediaPlayer> mediaPlayer;
+	Video const * currentVideo = nullptr;
 	const int videoSliderMax = 1000;
 	bool wasPlayingBeforeSliderWasPressed = false;
 };

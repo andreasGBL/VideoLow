@@ -25,13 +25,23 @@ protected:
 	void dragEnterEvent(QDragEnterEvent * event) override
 	{
 		if (acceptMimeType(event->mimeData())) {
+			if (dropWidget && dropWidget->areDropsBlocked()) {
+				event->ignore();
+				return;
+			}
 			event->acceptProposedAction();
 		}
 	}
 	void dragMoveEvent(QDragMoveEvent * event) override
 	{
 		if (acceptMimeType(event->mimeData()))
+		{
+			if (dropWidget && dropWidget->areDropsBlocked()) {
+				event->ignore();
+				return;
+			}
 			event->acceptProposedAction();
+		}
 	}
 	void dragLeaveEvent(QDragLeaveEvent * event) override
 	{
@@ -39,8 +49,10 @@ protected:
 	}
 	void dropEvent(QDropEvent * event) override
 	{
-		if (dropWidget)
+		if (dropWidget && !dropWidget->areDropsBlocked())
 			dropWidget->passDropEvent(event);
+		else
+			event->ignore();
 	};
 
 private:
