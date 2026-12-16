@@ -1,10 +1,12 @@
 # VideoLow
-VideoLow is a lightweight, free tool for Windows based on [FFmpeg](https://github.com/FFmpeg/FFmpeg) that allows you to compress, transcode and trim or clip media files supported by its bundled FFmpeg build.
-This is a useful tool for creating clips to share with friends.
-Avoid large file sizes by selecting a smaller bitrate, and speed up encoding by using your GPU.
 
-It supports H.264, HEVC (H.265), and AV1 video codecs, as well as MP3 and AAC audio codecs. AV1 hardware encoding requires a compatible GPU.
-The GUI is made with [Qt 5.15.2](https://www.qt.io/).
+VideoLow is a free FFmpeg GUI and video compressor for Windows. Compress, convert, transcode, trim, and clip videos or audio without using the command line.
+
+Built on [FFmpeg](https://github.com/FFmpeg/FFmpeg), VideoLow provides video compression and trimming tools for media files supported by its bundled FFmpeg build. Reduce video file sizes with lower bitrates, export clips without re-encoding, or speed up encoding with GPU acceleration.
+
+VideoLow supports H.264, HEVC (H.265), and AV1 video codecs, plus MP3 and AAC audio. GPU-accelerated NVIDIA NVENC and AMD AMF encoding is supported; AV1 hardware encoding requires a compatible GPU.
+
+The lightweight graphical user interface is made with [Qt 5.15.2](https://www.qt.io/).
 
 # Download
 [Latest Github Release](https://github.com/andreasGBL/VideoLow/releases/latest)
