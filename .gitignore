@@ -2,3 +2,7 @@
 CMakeLists.txt.user
 /workflows
 *.exe
+*.dll
+/ffmpeg
+/install
+__pycache__/

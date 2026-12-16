@@ -24,13 +24,13 @@ jobs:
         arch: 'win64_msvc2019_64'
         cache: true
 
-    - name: Verify compressed FFmpeg tools
+    - name: Verify FFmpeg archive
       shell: pwsh
       run: |
-        $files = @("ffmpeg.exe.qcomp", "ffprobe.exe.qcomp")
+        $files = @("ffmpeg.zip")
         foreach ($file in $files) {
-          if (!(Test-Path $file)) { throw "Missing compressed FFmpeg tool: $file" }
-          if ((Get-Item $file).Length -ge 100MB) { throw "Compressed FFmpeg tool exceeds GitHub's 100 MB file limit: $file" }
+          if (!(Test-Path $file)) { throw "Missing FFmpeg archive: $file" }
+          if ((Get-Item $file).Length -ge 100MB) { throw "FFmpeg archive exceeds GitHub's 100 MB file limit: $file" }
         }
       
     - name: Configure Standard
@@ -38,6 +38,9 @@ jobs:
 
     - name: Build Standard
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+
+    - name: Install Standard
+      run: cmake --install ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} --prefix ${{github.workspace}}/install
       
   build_debug:
     runs-on: windows-latest
@@ -52,13 +55,13 @@ jobs:
         arch: 'win64_msvc2019_64'
         cache: true
 
-    - name: Verify compressed FFmpeg tools
+    - name: Verify FFmpeg archive
       shell: pwsh
       run: |
-        $files = @("ffmpeg.exe.qcomp", "ffprobe.exe.qcomp")
+        $files = @("ffmpeg.zip")
         foreach ($file in $files) {
-          if (!(Test-Path $file)) { throw "Missing compressed FFmpeg tool: $file" }
-          if ((Get-Item $file).Length -ge 100MB) { throw "Compressed FFmpeg tool exceeds GitHub's 100 MB file limit: $file" }
+          if (!(Test-Path $file)) { throw "Missing FFmpeg archive: $file" }
+          if ((Get-Item $file).Length -ge 100MB) { throw "FFmpeg archive exceeds GitHub's 100 MB file limit: $file" }
         }
       
     - name: Configure Debug
@@ -85,6 +88,7 @@ jobs:
         cache: true
 
     - name: Package release
+      shell: pwsh
       run: py -3 .\package_release.py
 
     - name: Publish release

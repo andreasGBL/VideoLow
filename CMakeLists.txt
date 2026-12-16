@@ -1,4 +1,8 @@
-cmake_minimum_required(VERSION 3.11)
+cmake_minimum_required(VERSION 3.12)
+
+if(POLICY CMP0087)
+    cmake_policy(SET CMP0087 NEW)
+endif()
 
 message(STATUS "project name: ${PROJECT_NAME}")
 
@@ -19,6 +23,17 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/extract_ffmpeg.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg.zip"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg"
+    RESULT_VARIABLE FFMPEG_EXTRACT_RESULT
+)
+if(NOT FFMPEG_EXTRACT_RESULT EQUAL 0)
+    message(FATAL_ERROR "Failed to extract FFmpeg runtime")
+endif()
 
 find_package(Qt5 COMPONENTS Widgets Multimedia MultimediaWidgets REQUIRED)
 
@@ -66,11 +81,29 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E env PATH="${_qt_bin_dir}" "${WINDEPLOYQT_EXECUTABLE}" "$<TARGET_FILE:${PROJECT_NAME}>"
     COMMENT "Deploying Qt library files...")
 
-#copy ffmpeg
-configure_file("./ffmpeg.exe.qcomp" "./ffmpeg.exe.qcomp" COPYONLY)
-configure_file("./ffmpeg.exe.qcomp" "./Release/ffmpeg.exe.qcomp" COPYONLY)
-configure_file("./ffmpeg.exe.qcomp" "./Debug/ffmpeg.exe.qcomp" COPYONLY)
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/ffmpeg"
+    COMMENT "Copying FFmpeg runtime files...")
 
-configure_file("./ffprobe.exe.qcomp" "./ffprobe.exe.qcomp" COPYONLY)
-configure_file("./ffprobe.exe.qcomp" "./Release/ffprobe.exe.qcomp" COPYONLY)
-configure_file("./ffprobe.exe.qcomp" "./Debug/ffprobe.exe.qcomp" COPYONLY)
+install(TARGETS ${PROJECT_NAME}
+    RUNTIME DESTINATION ".")
+
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg"
+    DESTINATION ".")
+
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+    DESTINATION ".")
+
+install(CODE
+    "execute_process(
+        COMMAND \"${WINDEPLOYQT_EXECUTABLE}\" --no-translations --compiler-runtime --no-opengl-sw \"\${CMAKE_INSTALL_PREFIX}/${PROJECT_NAME}.exe\"
+        WORKING_DIRECTORY \"\${CMAKE_INSTALL_PREFIX}\"
+        RESULT_VARIABLE QT_DEPLOY_RESULT
+        OUTPUT_VARIABLE QT_DEPLOY_OUTPUT
+        ERROR_VARIABLE QT_DEPLOY_ERROR
+    )
+    if(NOT QT_DEPLOY_RESULT EQUAL 0)
+        message(FATAL_ERROR \"Qt deployment failed: \${QT_DEPLOY_ERROR}\")
+    endif()")

@@ -32,7 +32,7 @@ The GUI is made with [Qt 5.15.2](https://www.qt.io/).
 
 - requires CMake
 - CMake, Visual Studio, and Qt 5 (CI uses 5.15.2, MSVC 2019 x64)
-- Python 3 is only needed to regenerate FFmpeg sidecars
+- Python 3
 
 ```
 git clone https://github.com/andreasGBL/VideoLow.git
@@ -43,10 +43,13 @@ Alternatively just download the latest [Release](https://github.com/andreasGBL/V
 
 To build and create a versioned Windows x64 ZIP, run `py -3 .\package_release.py`.
 
-FFmpeg 6.1 and ffprobe are bundled as `.qcomp` sidecars and extracted at startup. To regenerate after replacing the executables in the repository root, run:
+FFmpeg 9.1 and ffprobe use a shared-library runtime stored in `ffmpeg.zip`. CMake
+extracts the executables and DLLs into the `ffmpeg` folder during configuration
+and copies that folder beside the application at build time. To extract them
+manually, run:
 
 ```powershell
-py -3 .\compress_executables.py
+py -3 .\extract_ffmpeg.py
 ```
 
 # Instructions
@@ -95,6 +98,6 @@ py -3 .\compress_executables.py
 
 # License
 This open source software is licensed under [GPLv3](LICENSE).
-This GPLv3 app uses the GPLv3-or-later FFmpeg 6.1 build and dynamically linked Qt 5. See Help > About VideoLow for details.
+This GPLv3 app uses the GPLv3-or-later FFmpeg 9.1 build and dynamically linked Qt 5. See Help > About VideoLow for details.
 
 Copyright © 2021 - 2026 [andreasGBL](https://github.com/andreasGBL/).
