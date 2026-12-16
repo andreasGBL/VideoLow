@@ -21,6 +21,8 @@ Therefore you need to install DirectShow Codecs with codec packs like [K-Lite Co
 - trim videos / audio
 - select start and end position for the trimmed part during playback
 - choose to export the video / audio with specific settings
+- view export progress while FFmpeg is processing
+- cancel an export while it is running
 - export AV1 with Main, High, or Professional software profiles
 - remove audio from a video or only export the audio
 - quick export options for easier access

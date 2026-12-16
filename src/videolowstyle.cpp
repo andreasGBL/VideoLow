@@ -156,6 +156,16 @@ void VideoLowStyle::apply(QApplication& application)
 			background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
 				stop:0 #6f8aff, stop:1 #ad6dff);
 		}
+		QPushButton#ExportButton[cancelMode="true"] {
+			color: #ffffff;
+			background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+				stop:0 #c92f49, stop:1 #e25b3d);
+			border-color: rgba(255, 180, 160, 150);
+		}
+		QPushButton#ExportButton[cancelMode="true"]:hover {
+			background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+				stop:0 #df3854, stop:1 #f0764e);
+		}
 		QPushButton#ExportButton:disabled {
 			color: #737d8d;
 			background: rgba(255, 255, 255, 7);

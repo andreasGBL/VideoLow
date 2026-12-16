@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QSettings>
+#include <QStyle>
 #include <QTextBrowser>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -37,6 +38,7 @@ VideoLowWindow::VideoLowWindow(QWidget* parent)
 
 	ui->setupUi(this);
 	exportSpinner = new LoadingSpinner(ui->ErrorLabel);
+	ui->ExportProgressBar->setTextVisible(false);
 	ui->ErrorLabel->setTextFormat(Qt::RichText);
 	ui->ErrorLabel->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
 	ui->ErrorLabel->setOpenExternalLinks(false);
@@ -160,6 +162,7 @@ void VideoLowWindow::connectSlots()
 	QObject::connect(ui->AudioOnlyCheckBox, &QCheckBox::toggled, this, &VideoLowWindow::uncheckRemoveAudio);
 	QObject::connect(ui->RemoveAudioCheckBox, &QCheckBox::toggled, this, &VideoLowWindow::uncheckAudioOnly);
 	QObject::connect(ffmpeg.get(), &FFMPEGWrapper::exportFinished, this, &VideoLowWindow::handleExportFinished);
+	QObject::connect(ffmpeg.get(), &FFMPEGWrapper::exportProgressChanged, this, &VideoLowWindow::handleExportProgressChanged);
 	QObject::connect(ui->ErrorLabel, &QLabel::linkActivated, this, &VideoLowWindow::revealExportedFile);
 }
 
@@ -264,6 +267,9 @@ void VideoLowWindow::quickHEVC(double MBitRate)
 void VideoLowWindow::handleExportStart(bool started)
 {
 	if (!started) {
+		setExportButtonCancelMode(false);
+		ui->ExportButton->setText(tr("Export"));
+		ui->ExportProgressBar->setValue(0);
 		const QString error = ffmpeg->lastStartError();
 		ui->ErrorLabel->setText(error.isEmpty()
 			? tr("FFmpeg could not be started.")
@@ -275,26 +281,49 @@ void VideoLowWindow::handleExportStart(bool started)
 	setExportControlsEnabled(false);
 	ui->DropWidget->setDropsBlocked(true);
 	ui->reviewVideoButton->setEnabled(false);
+	setExportButtonCancelMode(true);
+	ui->ExportButton->setText(tr("Cancel"));
+	ui->ExportButton->setEnabled(true);
+	ui->ExportProgressBar->setValue(0);
 	ui->ErrorLabel->setText(tr("Exporting..."));
 	exportSpinner->move(12, (ui->ErrorLabel->height() - exportSpinner->height()) / 2);
 	exportSpinner->start();
 }
 
-void VideoLowWindow::handleExportFinished(bool success, bool hardwareAcc, const QString& outputPath)
+void VideoLowWindow::handleExportProgressChanged(double percent)
+{
+	ui->ExportProgressBar->setValue(static_cast<int>(percent * 10.0));
+	ui->ExportProgressBar->repaint();
+}
+
+void VideoLowWindow::handleExportFinished(bool success, bool hardwareAcc, const QString& outputPath, bool cancelled, const QString& cancellationError)
 {
 	exportSpinner->stop();
 	setExportControlsEnabled(true);
 	ui->DropWidget->setDropsBlocked(false);
 	ui->reviewVideoButton->setEnabled(currentVideo && currentVideo->hasVideo);
+	setExportButtonCancelMode(false);
+	ui->ExportButton->setText(tr("Export"));
+	if (cancelled) {
+		ui->ExportProgressBar->setValue(0);
+		ui->ErrorLabel->setText(cancellationError.isEmpty()
+			? tr("Export cancelled.")
+			: tr("Export cancelled, but the output file could not be removed: %1")
+				.arg(cancellationError));
+		return;
+	}
+
 	QString text("Error during Export!");
 	if (hardwareAcc)
 		text += " Update your drivers or try other settings!";
 	if (!success) {
 		std::cout << "Error during export!" << std::endl;
+		ui->ExportProgressBar->setValue(0);
 		ui->ErrorLabel->setText(tr(text.toStdString().c_str()));
 	}
 	else {
 		std::cout << "Successful export!" << std::endl;
+		ui->ExportProgressBar->setValue(1000);
 		lastExportPath = QDir::toNativeSeparators(QFileInfo(outputPath).absoluteFilePath());
 		ui->ErrorLabel->setText(tr(
 			"Saved as: <a href=\"export\"><span style=\"color:#aebcff;\">%1</span></a>"
@@ -325,6 +354,7 @@ void VideoLowWindow::handleMediaAnalysisFailed()
 void VideoLowWindow::handleMediaAnalysisStarted()
 {
 	mediaAnalysisInProgress = true;
+	ui->ExportProgressBar->setValue(0);
 	if (cutWindow->isVisible())
 		cutWindow->close();
 	currentVideo.reset();
@@ -358,6 +388,14 @@ void VideoLowWindow::setExportControlsEnabled(bool enabled)
 	setQuickExportsEnabled(enabled && supportedVideo);
 	ui->trimVideoButton->setEnabled(enabled && supportedMedia &&
 		ui->trimVideoCheckBox->isChecked());
+}
+
+void VideoLowWindow::setExportButtonCancelMode(bool cancelMode)
+{
+	ui->ExportButton->setProperty("cancelMode", cancelMode);
+	ui->ExportButton->style()->unpolish(ui->ExportButton);
+	ui->ExportButton->style()->polish(ui->ExportButton);
+	ui->ExportButton->update();
 }
 
 TrimSettings VideoLowWindow::getTrimSettings()
@@ -414,6 +452,11 @@ void VideoLowWindow::quickHEVC_16()
 
 void VideoLowWindow::exportVideo()
 {
+	if (ffmpeg->isExporting()) {
+		ffmpeg->cancelExport();
+		return;
+	}
+
 	std::cout << "export" << std::endl;
 	if (currentVideo) {
 		auto codec = getCodecConfig();

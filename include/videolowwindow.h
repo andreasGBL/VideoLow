@@ -42,7 +42,8 @@ private slots:
 	void endTimeEdited();
 	void uncheckRemoveAudio(bool isAudioOnlyChecked);
 	void uncheckAudioOnly(bool isRemoveAudioChecked);
-	void handleExportFinished(bool success, bool hardwareAcc, const QString& outputPath);
+	void handleExportFinished(bool success, bool hardwareAcc, const QString& outputPath, bool cancelled, const QString& cancellationError);
+	void handleExportProgressChanged(double percent);
 	void handleMediaAnalysisFailed();
 	void handleMediaAnalysisStarted();
 	void revealExportedFile(const QString& link);
@@ -61,6 +62,7 @@ private:
 	void quickH264(double MBitRate);
 	void quickHEVC(double MBitRate);
 	void handleExportStart(bool started);
+	void setExportButtonCancelMode(bool cancelMode);
 	void setQuickExportsEnabled(bool enabled);
 	void setExportControlsEnabled(bool enabled);
 	void loadHardwareAccelerationSettings();
