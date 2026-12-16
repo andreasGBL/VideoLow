@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
 
 struct Resolution;
@@ -33,17 +34,24 @@ public:
 	~FFMPEGWrapper() override;
 	bool exportFile(Video const & video, TrimSettings const & settings, Resolution const & res, CodecConfig const & codec, ExportSettings const & exports, bool hardwareAcceleration);
 	bool isExporting() const;
+	void cancelExport();
 	QString lastStartError() const;
 
 signals:
-	void exportFinished(bool success, bool hardwareAcceleration, const QString& outputPath);
+	void exportFinished(bool success, bool hardwareAcceleration, const QString& outputPath, bool cancelled, const QString& cancellationError);
+	void exportProgressChanged(double percent);
 
 private:
 	QProcess* process;
 	bool currentHardwareAcceleration = false;
+	bool cancelRequested = false;
 	QString currentOutputPath;
 	QString startError;
+	QByteArray progressBuffer;
+	qint64 currentDurationMs = 0;
+	double lastProgressPercent = -1.0;
 
+	void readProgressOutput();
 	QString getExportFilePath(QString const& filePath, bool audioOnly, const QString & audioFileType);
 
 	QString getTrimString(QTime const & start, QTime const & end, Video const & video);

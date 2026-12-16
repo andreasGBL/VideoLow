@@ -27,20 +27,65 @@ FFMPEGWrapper::FFMPEGWrapper(QObject* parent)
 		std::abort();
 	}
 
-	process->setProcessChannelMode(QProcess::MergedChannels);
+	process->setProcessChannelMode(QProcess::SeparateChannels);
 	connect(process, &QProcess::readyReadStandardOutput, this,
-		[this]() { process->readAllStandardOutput(); });
+		&FFMPEGWrapper::readProgressOutput);
+	connect(process, &QProcess::readyReadStandardError, this,
+		[this]() { process->readAllStandardError(); });
 	connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
 		this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
+			readProgressOutput();
+			const bool cancelled = cancelRequested;
+			cancelRequested = false;
+			QString cancellationError;
+			if (cancelled && QFile::exists(currentOutputPath)) {
+				QFile outputFile(currentOutputPath);
+				if (!outputFile.remove())
+					cancellationError = outputFile.errorString();
+			}
 			emit exportFinished(
 				exitStatus == QProcess::NormalExit && exitCode == 0,
 				currentHardwareAcceleration,
-				currentOutputPath);
+				currentOutputPath,
+				cancelled,
+				cancellationError);
 		});
 	connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-		if (error == QProcess::FailedToStart)
-			emit exportFinished(false, currentHardwareAcceleration, currentOutputPath);
+		if (error == QProcess::FailedToStart) {
+			cancelRequested = false;
+			emit exportFinished(false, currentHardwareAcceleration, currentOutputPath, false, QString());
+		}
 	});
+}
+
+void FFMPEGWrapper::readProgressOutput()
+{
+	progressBuffer.append(process->readAllStandardOutput());
+	int newline = -1;
+	while ((newline = progressBuffer.indexOf('\n')) >= 0) {
+		const QByteArray line = progressBuffer.left(newline).trimmed();
+		progressBuffer.remove(0, newline + 1);
+		const int separator = line.indexOf('=');
+		if (separator < 0)
+			continue;
+
+		const QByteArray key = line.left(separator);
+		if (key != "out_time_us" && key != "out_time_ms")
+			continue;
+
+		bool valid = false;
+		const qint64 outputTimeUs = line.mid(separator + 1).toLongLong(&valid);
+		if (!valid || outputTimeUs < 0 || currentDurationMs <= 0)
+			continue;
+
+		const qint64 durationUs = currentDurationMs * 1000;
+		const double percent = qBound(
+			0.0, static_cast<double>(outputTimeUs) / static_cast<double>(durationUs) * 100.0, 99.9);
+		if (percent != lastProgressPercent) {
+			lastProgressPercent = percent;
+			emit exportProgressChanged(percent);
+		}
+	}
 }
 
 FFMPEGWrapper::~FFMPEGWrapper()
@@ -64,12 +109,23 @@ bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings,
 	}
 
 	currentHardwareAcceleration = hardwareAcceleration;
+	cancelRequested = false;
+	progressBuffer.clear();
+	lastProgressPercent = -1.0;
+	currentDurationMs = video.length.msecsSinceStartOfDay();
+	if (settings.trim) {
+		const qint64 startMs = qBound<qint64>(
+			0, settings.start.msecsSinceStartOfDay(), currentDurationMs);
+		const qint64 endMs = qBound<qint64>(
+			startMs, settings.end.msecsSinceStartOfDay(), currentDurationMs);
+		currentDurationMs = endMs - startMs;
+	}
 	const QString& filePath = video.filePath;
 	QString expFilePath = getExportFilePath(filePath, exports.audioOnly, codec.audioCodecName);
 	currentOutputPath = expFilePath;
 	std::cout << "Export File Path: " << expFilePath.toStdString().c_str() << std::endl;
 	QStringList arguments;
-	arguments << "-y";
+	arguments << "-y" << "-progress" << "pipe:1" << "-stats_period" << "0.01" << "-nostats";
 	//options part 1
 	QString trimming = getTrimString(settings.start, settings.end, video);
 
@@ -133,6 +189,15 @@ bool FFMPEGWrapper::exportFile(const Video& video, const TrimSettings& settings,
 bool FFMPEGWrapper::isExporting() const
 {
 	return process->state() != QProcess::NotRunning;
+}
+
+void FFMPEGWrapper::cancelExport()
+{
+	if (process->state() == QProcess::NotRunning)
+		return;
+
+	cancelRequested = true;
+	process->kill();
 }
 
 QString FFMPEGWrapper::lastStartError() const
