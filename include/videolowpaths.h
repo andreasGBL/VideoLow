@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QString>
 
@@ -11,12 +12,12 @@ inline QString temporaryDirectory()
 
 inline QString ffmpegExecutable()
 {
-	return QDir(temporaryDirectory()).filePath("ffmpeg.exe");
+	return QDir(QCoreApplication::applicationDirPath()).filePath("ffmpeg/ffmpeg.exe");
 }
 
 inline QString ffprobeExecutable()
 {
-	return QDir(temporaryDirectory()).filePath("ffprobe.exe");
+	return QDir(QCoreApplication::applicationDirPath()).filePath("ffmpeg/ffprobe.exe");
 }
 
 inline QString settingsFile()

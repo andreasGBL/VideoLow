@@ -81,7 +81,7 @@ VideoLowWindow::VideoLowWindow(QWidget* parent)
 <p>Copyright (C) 2021-2026 <a href="https://github.com/andreasGBL">andreasGBL</a>.<br>
 Project: <a href="https://github.com/andreasGBL/VideoLow">github.com/andreasGBL/VideoLow</a></p>
 <p>VideoLow is distributed under the GNU General Public License, version 3. It is provided "as is", without any express or implied warranty, including merchantability or fitness for a particular purpose. See the project's <b>LICENSE</b> file in its source repository or the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPLv3 text</a> for the license terms.</p>
-<h2>FFmpeg and FFprobe 6.1</h2>
+<h2>FFmpeg and FFprobe 9.1</h2>
 <p>VideoLow launches FFmpeg and FFprobe as separate command-line programs; it does not link to FFmpeg libraries. The bundled binaries were downloaded from <a href="https://github.com/BtbN/FFmpeg-Builds/releases">BtbN's FFmpeg-Builds releases</a> and use GPL-enabled components.</p>
 <p>FFmpeg legal information: <a href="https://ffmpeg.org/legal.html">ffmpeg.org/legal.html</a><br>
 BtbN build sources: <a href="https://github.com/BtbN/FFmpeg-Builds">github.com/BtbN/FFmpeg-Builds</a></p>

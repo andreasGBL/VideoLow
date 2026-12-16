@@ -1,26 +1,24 @@
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 
+from extract_ffmpeg import extract_runtime
+
 
 ROOT = Path(__file__).resolve().parent
-RELEASE_DIR = ROOT / "build" / "Release"
+RELEASE_DIR = ROOT / "install"
+INSTALL_DIR = ROOT / "install"
 EXCLUDED_FILES = {
-    "ffmpeg.exe",
-    "ffprobe.exe",
-    "VideoLow_AMD.exe",
-    "VideoLow_DEBUG.exe",
-    "VideoLow_Nvidia.exe",
 }
 EXCLUDED_SUFFIXES = {".exp", ".ilk", ".lib", ".pdb"}
 REQUIRED_FILES = {
     "VideoLow.exe",
-    "ffmpeg.exe.qcomp",
-    "ffprobe.exe.qcomp",
+    "LICENSE",
     "Qt5Core.dll",
     "Qt5Widgets.dll",
     "platforms/qwindows.dll",
@@ -28,6 +26,8 @@ REQUIRED_FILES = {
 
 
 def run_build() -> None:
+    if INSTALL_DIR.exists():
+        shutil.rmtree(INSTALL_DIR)
     environment = os.environ.copy()
     environment["CI"] = "1"
     subprocess.run(
@@ -58,6 +58,22 @@ def release_files() -> list[Path]:
     missing = REQUIRED_FILES - included
     if missing:
         raise FileNotFoundError(f"Release output is missing required files: {', '.join(sorted(missing))}")
+
+    archive_path = ROOT / "ffmpeg.zip"
+    if not archive_path.is_file():
+        raise FileNotFoundError(f"FFmpeg archive not found: {archive_path}")
+    with zipfile.ZipFile(archive_path, "r") as archive:
+        expected_runtime = {
+            "ffmpeg/" + Path(member.filename).name
+            for member in archive.infolist()
+            if not member.is_dir()
+            and Path(member.filename).suffix.lower() in {".exe", ".dll"}
+        }
+    missing_runtime = expected_runtime - included
+    if missing_runtime:
+        raise FileNotFoundError(
+            f"Release output is missing FFmpeg runtime files: {', '.join(sorted(missing_runtime))}"
+        )
     return files
 
 
@@ -73,9 +89,8 @@ def create_archive(version: str) -> Path:
         with zipfile.ZipFile(temporary_path, "w", allowZip64=True) as archive:
             for path in release_files():
                 relative_path = path.relative_to(RELEASE_DIR)
-                compression = zipfile.ZIP_STORED if path.suffix == ".qcomp" else zipfile.ZIP_DEFLATED
+                compression = zipfile.ZIP_STORED if "ffmpeg/" in relative_path.as_posix() else zipfile.ZIP_DEFLATED
                 archive.write(path, relative_path.as_posix(), compress_type=compression, compresslevel=9)
-            archive.write(ROOT / "LICENSE", "LICENSE", compress_type=zipfile.ZIP_DEFLATED)
 
         os.replace(temporary_path, archive_path)
     finally:
@@ -94,7 +109,7 @@ def main() -> int:
     try:
         run_build()
         archive_path = create_archive(version)
-    except (OSError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+    except (OSError, RuntimeError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         print(f"Release packaging failed: {error}", file=sys.stderr)
         return 1
 
