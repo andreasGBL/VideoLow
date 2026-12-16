@@ -89,8 +89,12 @@ def create_archive(version: str) -> Path:
         with zipfile.ZipFile(temporary_path, "w", allowZip64=True) as archive:
             for path in release_files():
                 relative_path = path.relative_to(RELEASE_DIR)
-                compression = zipfile.ZIP_STORED if "ffmpeg/" in relative_path.as_posix() else zipfile.ZIP_DEFLATED
-                archive.write(path, relative_path.as_posix(), compress_type=compression, compresslevel=9)
+                archive.write(
+                    path,
+                    relative_path.as_posix(),
+                    compress_type=zipfile.ZIP_DEFLATED,
+                    compresslevel=9,
+                )
 
         os.replace(temporary_path, archive_path)
     finally:
